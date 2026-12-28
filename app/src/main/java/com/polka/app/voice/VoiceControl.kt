@@ -318,11 +318,6 @@ fun VoiceControl(dao: InventoryDao) {
                                     pendingCommand = null
                                 }
                             }
-                        ) { Text("Подтвердить") }                                    status = if (price != null && price > 0.0) "Добавлено. Покупка записана: ${formatMoney(price)}."
-                                    else "Добавлено: ${command.itemName}."
-                                    pendingCommand = null
-                                }
-                            }
                         ) { Text("Подтвердить") }
                         OutlinedButton(onClick = {
                             pendingCommand = null
