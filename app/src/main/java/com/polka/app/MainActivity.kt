@@ -134,10 +134,19 @@ private fun PolkaHome(dao: InventoryDao) {
     var searchQuery by remember { mutableStateOf("") }
     var pendingMove by remember { mutableStateOf<InventoryItem?>(null) }
 
-    // Android system back gesture: return from a storage zone to the home screen.
-    // At the home screen, leave the system back behavior untouched.
-    BackHandler(enabled = selectedZone != null) {
-        selectedZone = null
+    // Keep the app on its home screen; use Android's back gesture for in-app navigation.
+    BackHandler(enabled = true) {
+        when {
+            showAddDialog -> showAddDialog = false
+            editingItem != null -> editingItem = null
+            pendingDelete != null -> pendingDelete = null
+            pendingMove != null -> pendingMove = null
+            showCostAnalytics -> showCostAnalytics = false
+            showShoppingList -> showShoppingList = false
+            showExpiryList -> showExpiryList = false
+            selectedZone != null -> selectedZone = null
+            else -> Unit
+        }
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Paper) {
