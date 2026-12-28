@@ -199,26 +199,6 @@ fun VoiceControl(dao: InventoryDao) {
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Text("Можно произнести цену в команде или вписать её здесь.", color = VoiceMuted, fontSize = 12.sp)
-                        }
-                    }
-                    if (selectedZone == null) {
-                        Text("Выбери место хранения:", color = VoiceInk, fontSize = 15.sp)
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            storageZones.chunked(2).forEach { pair ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    pair.forEach { zone ->
-                                        OutlinedButton(onClick = { selectedZone = zone }, modifier = Modifier.weight(1f)) {
-                                            Text(zone, fontSize = 14.sp)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } else if (command.action != "SHOPPING") {
-                        Text("Место: $selectedZone", color = VoiceMuted, fontSize = 14.sp)
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = selectedZone != null && (!includePrice || (priceText.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0),
@@ -340,6 +320,27 @@ fun VoiceControl(dao: InventoryDao) {
                                 }
                             }
                         ) { Text("Внести", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                            Text("Можно произнести цену в команде или вписать её здесь.", color = VoiceMuted, fontSize = 12.sp)
+                        }
+                    }
+                    if (selectedZone == null) {
+                        Text("Выбери место хранения:", color = VoiceInk, fontSize = 15.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            storageZones.chunked(2).forEach { pair ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    pair.forEach { zone ->
+                                        OutlinedButton(onClick = { selectedZone = zone }, modifier = Modifier.weight(1f)) {
+                                            Text(zone, fontSize = 14.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if (command.action != "SHOPPING") {
+                        Text("Место: $selectedZone", color = VoiceMuted, fontSize = 14.sp)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+
                         OutlinedButton(
                             onClick = {
                                 pendingCommand = null
