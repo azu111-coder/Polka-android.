@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.polka.app.data.CostSettings
 import com.polka.app.data.InventoryDao
 import com.polka.app.data.InventoryItem
 import com.polka.app.data.PolkaDatabase
@@ -112,6 +113,7 @@ private fun PolkaHome(dao: InventoryDao) {
     var showAddDialog by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<InventoryItem?>(null) }
     var pendingDelete by remember { mutableStateOf<InventoryItem?>(null) }
+    var showCostAnalytics by remember { mutableStateOf(false) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Paper) {
         Column(
@@ -140,6 +142,10 @@ private fun PolkaHome(dao: InventoryDao) {
             if (selectedZone == null) {
                 Text("Мои места хранения", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(14.dp))
+                OutlinedButton(onClick = { showCostAnalytics = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Аналитика и история покупок")
+                }
+                Spacer(modifier = Modifier.height(10.dp))
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.weight(1f),
@@ -259,6 +265,10 @@ private fun PolkaHome(dao: InventoryDao) {
                 }
             }
         )
+    }
+
+    if (showCostAnalytics) {
+        CostAnalyticsDialog(dao = dao, onDismiss = { showCostAnalytics = false })
     }
 
     pendingDelete?.let { item ->
