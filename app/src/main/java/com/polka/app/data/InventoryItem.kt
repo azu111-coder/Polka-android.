@@ -14,5 +14,6 @@ data class InventoryItem(
     val expiresAt: Long? = null,
     val note: String = "",
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val unitCost: Double? = null
 )
