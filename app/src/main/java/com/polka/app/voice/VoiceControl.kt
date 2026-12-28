@@ -179,6 +179,7 @@ fun VoiceControl(dao: InventoryDao) {
                         when (command.action) {
                             "SHOPPING" -> "В список покупок: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}"
                             "CONSUME" -> "Списать: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}"
+                            "DELETE" -> "Удалить из ${command.zone ?: "выбранного раздела"}: ${command.itemName}"
                             "TRANSFER" -> "Перенести: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit} в ${command.destinationZone}"
                             else -> "Добавить: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}"
                         },
@@ -240,6 +241,20 @@ fun VoiceControl(dao: InventoryDao) {
                                     }
                                     val zone = selectedZone ?: run { status = "Сначала выбери раздел хранения."; return@launch }
                                     when (command.action) {
+                                        "DELETE" -> {
+                                            val existing = dao.findByNameAndZone(command.itemName, zone)
+                                            if (existing == null) {
+                                                status = "Не нашёл ${command.itemName} в зоне «$zone»."
+                                            } else {
+                                                dao.insertMovement(StockMovement(
+                                                    itemId = existing.id, itemName = existing.name, type = "DELETE",
+                                                    quantity = existing.quantity, unit = existing.unit,
+                                                    fromZone = zone, toZone = null
+                                                ))
+                                                dao.delete(existing)
+                                                status = "Удалено из «$zone»: ${existing.name}."
+                                            }
+                                        }
                                         "CONSUME" -> {
                                             val existing = dao.findMatching(command.itemName, zone, command.unit)
                                             if (existing == null) {
