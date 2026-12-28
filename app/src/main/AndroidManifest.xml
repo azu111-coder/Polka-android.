@@ -14,6 +14,8 @@
     <application
         android:allowBackup="true"
         android:label="Полка"
+        android:icon="@drawable/ic_polka"
+        android:roundIcon="@drawable/ic_polka"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
