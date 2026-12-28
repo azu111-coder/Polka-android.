@@ -362,7 +362,19 @@ private fun PolkaHome(dao: InventoryDao) {
             onDismiss = { pendingMove = null },
             onMove = { destination ->
                 scope.launch {
-                    dao.moveItem(item.id, destination)
+                    val target = dao.findMatching(item.name, destination, item.unit)
+                    if (target == null) {
+                        dao.moveItem(item.id, destination)
+                    } else {
+                        val mergedCost = when {
+                            item.unitCost == null -> target.unitCost
+                            target.unitCost == null -> item.unitCost
+                            else -> ((target.quantity * target.unitCost) + (item.quantity * item.unitCost)) / (target.quantity + item.quantity)
+                        }
+                        dao.updateQuantity(target.id, target.quantity + item.quantity)
+                        dao.update(target.copy(unitCost = mergedCost, updatedAt = System.currentTimeMillis()))
+                        dao.delete(item)
+                    }
                     dao.insertMovement(
                         StockMovement(itemId = item.id, itemName = item.name, type = "TRANSFER",
                             quantity = item.quantity, unit = item.unit, fromZone = item.zone, toZone = destination)
