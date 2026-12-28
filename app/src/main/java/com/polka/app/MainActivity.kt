@@ -305,16 +305,23 @@ private fun PolkaHome(dao: InventoryDao) {
             onDismiss = { showAddDialog = false },
             onSave = { name, quantity, unit, expiresAt, note ->
                 scope.launch {
-                    val newId = dao.insert(
-                        InventoryItem(
-                            name = name,
-                            quantity = quantity,
-                            unit = unit,
-                            zone = selectedZone!!,
-                            expiresAt = expiresAt,
-                            note = note
+                    val existing = dao.findMatching(name, selectedZone!!, unit)
+                    val newId = if (existing == null) {
+                        dao.insert(
+                            InventoryItem(
+                                name = name, quantity = quantity, unit = unit,
+                                zone = selectedZone!!, expiresAt = expiresAt, note = note
+                            )
                         )
-                    )
+                    } else {
+                        dao.update(existing.copy(
+                            quantity = existing.quantity + quantity,
+                            expiresAt = expiresAt ?: existing.expiresAt,
+                            note = if (note.isNotBlank()) note else existing.note,
+                            updatedAt = System.currentTimeMillis()
+                        ))
+                        existing.id
+                    }
                     dao.insertMovement(StockMovement(
                         itemId = newId, itemName = name, type = "ADD", quantity = quantity,
                         unit = unit, fromZone = null, toZone = selectedZone!!
