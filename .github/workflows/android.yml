@@ -56,3 +56,5 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
 
 # Recheck persistent signing after secret correction.
+
+# Re-run after signing secrets update.
