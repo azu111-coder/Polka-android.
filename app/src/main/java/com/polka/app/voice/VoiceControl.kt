@@ -160,7 +160,7 @@ fun VoiceControl(dao: InventoryDao) {
                 Icon(Icons.Rounded.Mic, contentDescription = "Голосовой ввод", tint = Color.White)
                 Column {
                     Text("Сказать Полке", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                    Text(status, color = VoiceMuted, fontSize = 14.sp)
+                    Text(status, color = Color.White.copy(alpha = 0.94f), fontSize = 12.sp)
                 }
             }
 
@@ -208,14 +208,14 @@ fun VoiceControl(dao: InventoryDao) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     pair.forEach { zone ->
                                         OutlinedButton(onClick = { selectedZone = zone }, modifier = Modifier.weight(1f)) {
-                                            Text(zone, fontSize = 11.sp)
+                                            Text(zone, fontSize = 14.sp)
                                         }
                                     }
                                 }
                             }
                         }
                     } else if (command.action != "SHOPPING") {
-                        Text("Место: $selectedZone", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                        Text("Место: $selectedZone", color = VoiceMuted, fontSize = 14.sp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
@@ -337,11 +337,11 @@ fun VoiceControl(dao: InventoryDao) {
                                     pendingCommand = null
                                 }
                             }
-                        ) { Text("Подтвердить") }
+                        ) { Text("Подтвердить", fontSize = 15.sp) }
                         OutlinedButton(onClick = {
                             pendingCommand = null
                             status = "Отменено. Ничего не добавлено."
-                        }) { Text("Отмена") }
+                        }) { Text("Отмена", fontSize = 15.sp) }
                     }
                 }
                 }
