@@ -8,6 +8,11 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      POLKA_KEYSTORE_BASE64: ${{ secrets.POLKA_KEYSTORE_BASE64 }}
+      POLKA_KEYSTORE_PASSWORD: ${{ secrets.POLKA_KEYSTORE_PASSWORD }}
+      POLKA_KEY_ALIAS: ${{ secrets.POLKA_KEY_ALIAS }}
+      POLKA_KEY_PASSWORD: ${{ secrets.POLKA_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,11 +30,6 @@ jobs:
 
       - name: Prepare persistent signing key
         if: ${{ env.POLKA_KEYSTORE_BASE64 != '' }}
-        env:
-          POLKA_KEYSTORE_BASE64: ${{ secrets.POLKA_KEYSTORE_BASE64 }}
-          POLKA_KEYSTORE_PASSWORD: ${{ secrets.POLKA_KEYSTORE_PASSWORD }}
-          POLKA_KEY_ALIAS: ${{ secrets.POLKA_KEY_ALIAS }}
-          POLKA_KEY_PASSWORD: ${{ secrets.POLKA_KEY_PASSWORD }}
         run: |
           printf '%s' "$POLKA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/polka-release.jks"
           {
