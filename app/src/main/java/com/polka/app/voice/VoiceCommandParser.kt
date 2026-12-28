@@ -101,7 +101,8 @@ object VoiceCommandParser {
             else token.replace(',', '.').toDoubleOrNull() ?: return null
         }
         val phrase = quantityMatch?.groupValues?.get(2) ?: value.trim()
-        val normalizedPhrase = phrase.trim().let { mapOf("молока" to "молоко", "воды" to "вода", "гречки" to "гречка", "батареек" to "батарейки", "таблеток" to "таблетки", "хлеба" to "хлеб", "яиц" to "яйца").getOrDefault(it, it) }\n        val words = normalizedPhrase.split(Regex("\\s+"))
+        val normalizedPhrase = phrase.trim().let { mapOf("молока" to "молоко", "воды" to "вода", "гречки" to "гречка", "батареек" to "батарейки", "таблеток" to "таблетки", "хлеба" to "хлеб", "яиц" to "яйца").getOrDefault(it, it) }
+        val words = normalizedPhrase.split(Regex("\\s+"))
         val unitIndex = words.indexOfFirst { it in units }
         val unit = if (unitIndex >= 0) words[unitIndex] else "шт."
         val name = if (unitIndex >= 0) {
