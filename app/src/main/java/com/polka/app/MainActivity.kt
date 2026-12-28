@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -340,7 +341,7 @@ private fun InventoryItemCard(
                         onClick = { onQuantityChange((item.quantity - 1.0).coerceAtLeast(0.0)) },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                     ) { Text("−", fontSize = 18.sp) }
-                    Spacer(modifier = Modifier.padding(horizontal = 3.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     OutlinedButton(
                         onClick = { onQuantityChange(item.quantity + 1.0) },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
@@ -475,21 +476,25 @@ private fun formatQuantity(value: Double): String =
 private fun formatDate(timestamp: Long): String =
     SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(timestamp))
 
+private fun startOfToday(): Calendar = Calendar.getInstance().apply {
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+}
+
 private fun isExpired(timestamp: Long): Boolean {
-    val today = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-    return timestamp < today
+    return timestamp < startOfToday().timeInMillis
 }
 
 private fun isWithinDays(timestamp: Long, days: Int): Boolean {
-    val now = System.currentTimeMillis()
-    val limit = Calendar.getInstance().apply {
-        timeInMillis = now
+    val startToday = startOfToday()
+    val startLimit = (startToday.clone() as Calendar).apply {
         add(Calendar.DAY_OF_YEAR, days)
-    }.timeInMillis
-    return timestamp >= now && timestamp <= limit
+    }
+    startLimit.set(Calendar.HOUR_OF_DAY, 23)
+    startLimit.set(Calendar.MINUTE, 59)
+    startLimit.set(Calendar.SECOND, 59)
+    startLimit.set(Calendar.MILLISECOND, 999)
+    return timestamp >= startToday.timeInMillis && timestamp <= startLimit.timeInMillis
 }
