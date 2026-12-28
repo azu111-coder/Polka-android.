@@ -43,6 +43,43 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun priceIsParsedAsTotalPurchasePrice() {
+        val parsed = VoiceCommandParser.parseAddCommand("добавь один литр молока за 100 рублей в холодильник")
+        assertNotNull(parsed)
+        assertEquals(100.0, parsed!!.totalPrice!!, 0.001)
+        assertEquals("Холодильник", parsed.zone)
+        assertEquals(1.0, parsed.quantity, 0.001)
+    }
+
+    @Test
+    fun shoppingListCommandKeepsCanonicalName() {
+        val parsed = VoiceCommandParser.parseAddCommand("добавь две упаковки батареек в список покупок")
+        assertNotNull(parsed)
+        assertEquals("SHOPPING", parsed!!.action)
+        assertEquals("батарейки", parsed.itemName)
+        assertEquals(2.0, parsed.quantity, 0.001)
+    }
+
+    @Test
+    fun consumeCommandParsesZoneAndQuantity() {
+        val parsed = VoiceCommandParser.parseAddCommand("спиши две упаковки батареек в гараже")
+        assertNotNull(parsed)
+        assertEquals("CONSUME", parsed!!.action)
+        assertEquals("Гараж", parsed.sourceZone)
+        assertEquals(2.0, parsed.quantity, 0.001)
+    }
+
+    @Test
+    fun transferCommandParsesBothZones() {
+        val parsed = VoiceCommandParser.parseAddCommand("перенеси два килограмма картофана из гаража в холодильник")
+        assertNotNull(parsed)
+        assertEquals("TRANSFER", parsed!!.action)
+        assertEquals("Гараж", parsed.sourceZone)
+        assertEquals("Холодильник", parsed.destinationZone)
+        assertEquals("картофель", parsed.itemName)
+    }
+
+    @Test
     fun unrelatedWordsAreNotForcedIntoKnownItems() {
         assertEquals("молоток", VoiceCommandParser.normalizeItemName("молоток"))
     }
