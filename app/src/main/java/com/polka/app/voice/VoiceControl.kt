@@ -45,6 +45,7 @@ import com.polka.app.data.InventoryDao
 import com.polka.app.data.InventoryItem
 import com.polka.app.data.PurchaseRecord
 import com.polka.app.data.StockMovement
+import com.polka.app.data.ShoppingListItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -110,7 +111,7 @@ fun VoiceControl(dao: InventoryDao) {
                     return
                 }
                 pendingCommand = command
-                selectedZone = command.sourceZone ?: command.zone
+                selectedZone = if (command.action == "SHOPPING") "__SHOPPING__" else (command.sourceZone ?: command.zone)
                 status = "Проверь, правильно ли я понял команду."
             }
             override fun onPartialResults(partialResults: android.os.Bundle?) = Unit
@@ -178,16 +179,17 @@ fun VoiceControl(dao: InventoryDao) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(
                         when (command.action) {
+                            "SHOPPING" -> "В список покупок: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}"
                             "CONSUME" -> "Списать: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}"
                             "TRANSFER" -> "Перенести: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit} в ${command.destinationZone}"
                             else -> "Добавить: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}"
                         },
                         color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp
                     )
-                    if (costTracking && command.totalPrice != null) {
+                    if (command.action == "ADD" && costTracking && command.totalPrice != null) {
                         val unitPrice = command.totalPrice / command.quantity
                         Text("Покупка: ${formatMoney(command.totalPrice)} · ${formatMoney(unitPrice)} за ${command.unit}", color = Color.White, fontSize = 12.sp)
-                    } else if (costTracking) {
+                    } else if (command.action == "ADD" && costTracking) {
                         Text("Цену можно добавить словами: «за 100 рублей».", color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp)
                     }
                     if (selectedZone == null) {
@@ -203,7 +205,7 @@ fun VoiceControl(dao: InventoryDao) {
                                 }
                             }
                         }
-                    } else {
+                    } else if (command.action != "SHOPPING") {
                         Text("Место: $selectedZone", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -211,6 +213,14 @@ fun VoiceControl(dao: InventoryDao) {
                             enabled = selectedZone != null,
                             onClick = {
                                 scope.launch {
+                                    if (command.action == "SHOPPING") {
+                                        dao.insertShoppingItem(ShoppingListItem(
+                                            name = command.itemName, quantity = command.quantity, unit = command.unit
+                                        ))
+                                        status = "Добавлено в список покупок: ${command.itemName}."
+                                        pendingCommand = null
+                                        return@launch
+                                    }
                                     val zone = selectedZone ?: return@launch
                                     when (command.action) {
                                         "CONSUME" -> {
