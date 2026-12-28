@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.polka.app.data.InventoryDao
 import com.polka.app.data.InventoryItem
+import com.polka.app.data.ShoppingListItem
+import com.polka.app.data.StockMovement
 import com.polka.app.data.PolkaDatabase
 import com.polka.app.voice.VoiceControl
 import kotlinx.coroutines.launch
@@ -113,6 +115,9 @@ private fun PolkaHome(dao: InventoryDao) {
     var editingItem by remember { mutableStateOf<InventoryItem?>(null) }
     var pendingDelete by remember { mutableStateOf<InventoryItem?>(null) }
     var showCostAnalytics by remember { mutableStateOf(false) }
+    var showShoppingList by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var pendingMove by remember { mutableStateOf<InventoryItem?>(null) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Paper) {
         Column(
@@ -139,23 +144,88 @@ private fun PolkaHome(dao: InventoryDao) {
             Spacer(modifier = Modifier.height(24.dp))
 
             if (selectedZone == null) {
-                Text("Мои места хранения", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(14.dp))
-                OutlinedButton(onClick = { showCostAnalytics = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Аналитика и история покупок")
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Text("Мои запасы", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                val soonCount = allItems.count { it.expiresAt != null && isWithinDays(it.expiresAt, 7) && !isExpired(it.expiresAt) }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Tile)
                 ) {
-                    items(zones.size) { index ->
-                        val zone = zones[index]
-                        ZoneCard(zone, allItems.count { it.zone == zone.title }) {
-                            selectedZone = zone.title
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text("Всего позиций", color = Muted, fontSize = 11.sp)
+                            Text(allItems.size.toString(), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("Скоро истекает", color = Muted, fontSize = 11.sp)
+                            Text(soonCount.toString(), color = if (soonCount > 0) Warning else Accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Поиск по всем запасам") }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { showCostAnalytics = true }, modifier = Modifier.weight(1f)) {
+                        Text("Аналитика", fontSize = 12.sp)
+                    }
+                    OutlinedButton(onClick = { showShoppingList = true }, modifier = Modifier.weight(1f)) {
+                        Text("Покупки", fontSize = 12.sp)
+                    }
+                }
+                if (searchQuery.isNotBlank()) {
+                    val results = allItems.filter { it.name.contains(searchQuery.trim(), ignoreCase = true) }
+                    if (results.isEmpty()) {
+                        Text("Ничего не найдено", color = Muted, fontSize = 13.sp)
+                        Spacer(modifier = Modifier.weight(1f))
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(bottom = 8.dp)
+                        ) {
+                            items(results, key = { it.id }) { item ->
+                                InventoryItemCard(
+                                    item = item,
+                                    onEdit = { editingItem = item },
+                                    onDelete = { pendingDelete = item },
+                                    onMove = { pendingMove = item },
+                                    onQuantityChange = { newQuantity ->
+                                        scope.launch {
+                                            val delta = newQuantity - item.quantity
+                                            dao.updateQuantity(item.id, newQuantity.coerceAtLeast(0.0))
+                                            if (delta != 0.0) dao.insertMovement(
+                                                StockMovement(itemId = item.id, itemName = item.name,
+                                                    type = if (delta < 0) "CONSUME" else "ADJUST",
+                                                    quantity = kotlin.math.abs(delta), unit = item.unit,
+                                                    fromZone = item.zone, toZone = item.zone)
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(zones.size) { index ->
+                            val zone = zones[index]
+                            ZoneCard(zone, allItems.count { it.zone == zone.title }) {
+                                selectedZone = zone.title
+                            }
                         }
                     }
                 }
@@ -201,9 +271,17 @@ private fun PolkaHome(dao: InventoryDao) {
                                 item = item,
                                 onEdit = { editingItem = item },
                                 onDelete = { pendingDelete = item },
+                                onMove = { pendingMove = item },
                                 onQuantityChange = { newQuantity ->
                                     scope.launch {
+                                        val delta = newQuantity - item.quantity
                                         dao.updateQuantity(item.id, newQuantity.coerceAtLeast(0.0))
+                                        if (delta != 0.0) dao.insertMovement(
+                                            StockMovement(itemId = item.id, itemName = item.name,
+                                                type = if (delta < 0) "CONSUME" else "ADJUST",
+                                                quantity = kotlin.math.abs(delta), unit = item.unit,
+                                                fromZone = item.zone, toZone = item.zone)
+                                        )
                                     }
                                 }
                             )
@@ -270,6 +348,27 @@ private fun PolkaHome(dao: InventoryDao) {
         CostAnalyticsDialog(dao = dao, onDismiss = { showCostAnalytics = false })
     }
 
+    if (showShoppingList) {
+        ShoppingListDialog(dao = dao, onDismiss = { showShoppingList = false })
+    }
+
+    pendingMove?.let { item ->
+        MoveItemDialog(
+            item = item,
+            onDismiss = { pendingMove = null },
+            onMove = { destination ->
+                scope.launch {
+                    dao.moveItem(item.id, destination)
+                    dao.insertMovement(
+                        StockMovement(itemId = item.id, itemName = item.name, type = "TRANSFER",
+                            quantity = item.quantity, unit = item.unit, fromZone = item.zone, toZone = destination)
+                    )
+                    pendingMove = null
+                }
+            }
+        )
+    }
+
     pendingDelete?.let { item ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -293,6 +392,7 @@ private fun InventoryItemCard(
     item: InventoryItem,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onMove: () -> Unit,
     onQuantityChange: (Double) -> Unit
 ) {
     val expiryLabel = item.expiresAt?.let { formatDate(it) }
@@ -314,7 +414,10 @@ private fun InventoryItemCard(
                         Text(item.note, color = Muted, fontSize = 12.sp)
                     }
                 }
-                TextButton(onClick = onDelete) { Text("Удалить", color = Danger, fontSize = 12.sp) }
+                Row {
+                    TextButton(onClick = onMove) { Text("Перенести", color = Accent, fontSize = 11.sp) }
+                    TextButton(onClick = onDelete) { Text("Удалить", color = Danger, fontSize = 11.sp) }
+                }
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(
