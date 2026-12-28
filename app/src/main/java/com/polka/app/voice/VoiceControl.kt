@@ -44,6 +44,8 @@ import com.polka.app.data.CostSettings
 import com.polka.app.data.InventoryDao
 import com.polka.app.data.InventoryItem
 import com.polka.app.data.PurchaseRecord
+import com.polka.app.data.StockMovement
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val VoiceAccent = Color(0xFF66765D)
@@ -98,8 +100,17 @@ fun VoiceControl(dao: InventoryDao) {
                     status = "Услышал: «$phrase». Попробуй: «Добавь литр молока за 100 рублей»."
                     return
                 }
+                if (command.action == "QUERY") {
+                    scope.launch {
+                        val matches = dao.search(command.itemName).first()
+                        status = if (matches.isEmpty()) "Не нашёл товар «${command.itemName}»."
+                        else matches.joinToString(" · ") { "${it.name}: ${formatVoiceQuantity(it.quantity)} ${it.unit} (${it.zone})" }
+                    }
+                    pendingCommand = null
+                    return
+                }
                 pendingCommand = command
-                selectedZone = command.zone
+                selectedZone = command.sourceZone ?: command.zone
                 status = "Проверь, правильно ли я понял команду."
             }
             override fun onPartialResults(partialResults: android.os.Bundle?) = Unit
@@ -166,7 +177,11 @@ fun VoiceControl(dao: InventoryDao) {
             pendingCommand?.let { command ->
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(
-                        "Добавить: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}",
+                        when (command.action) {
+                            "CONSUME" -> "Списать: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}"
+                            "TRANSFER" -> "Перенести: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit} в ${command.destinationZone}"
+                            else -> "Добавить: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}"
+                        },
                         color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp
                     )
                     if (costTracking && command.totalPrice != null) {
@@ -197,31 +212,113 @@ fun VoiceControl(dao: InventoryDao) {
                             onClick = {
                                 scope.launch {
                                     val zone = selectedZone ?: return@launch
-                                    val price = if (costTracking) command.totalPrice else null
-                                    val existing = dao.findMatching(command.itemName, zone, command.unit)
-                                    val oldQty = existing?.quantity ?: 0.0
-                                    val oldUnitCost = existing?.unitCost
-                                    val newUnitPrice = price?.div(command.quantity)
-                                    val weightedCost = when {
-                                        newUnitPrice == null -> oldUnitCost
-                                        oldQty <= 0.0 || oldUnitCost == null -> newUnitPrice
-                                        else -> ((oldQty * oldUnitCost) + (command.quantity * newUnitPrice)) / (oldQty + command.quantity)
+                                    when (command.action) {
+                                        "CONSUME" -> {
+                                            val existing = dao.findMatching(command.itemName, zone, command.unit)
+                                            if (existing == null) {
+                                                status = "Не нашёл ${command.itemName} в зоне «$zone»."
+                                            } else if (existing.quantity < command.quantity) {
+                                                status = "Недостаточно запаса: есть ${formatVoiceQuantity(existing.quantity)} ${existing.unit}."
+                                            } else {
+                                                val remaining = existing.quantity - command.quantity
+                                                dao.updateQuantity(existing.id, remaining)
+                                                dao.insertMovement(StockMovement(
+                                                    itemId = existing.id, itemName = existing.name, type = "CONSUME",
+                                                    quantity = command.quantity, unit = command.unit,
+                                                    fromZone = zone, toZone = zone
+                                                ))
+                                                status = "Списано. Осталось ${formatVoiceQuantity(remaining)} ${existing.unit}."
+                                            }
+                                        }
+                                        "TRANSFER" -> {
+                                            val destination = command.destinationZone
+                                            val source = dao.findMatching(command.itemName, zone, command.unit)
+                                            if (destination == null || source == null) {
+                                                status = "Не удалось найти товар или место перемещения."
+                                            } else if (source.quantity < command.quantity) {
+                                                status = "Недостаточно запаса для перемещения."
+                                            } else {
+                                                val target = dao.findMatching(command.itemName, destination, command.unit)
+                                                val remaining = source.quantity - command.quantity
+                                                if (remaining <= 0.000001) {
+                                                    if (target == null) dao.moveItem(source.id, destination)
+                                                    else {
+                                                        val oldCost = target.unitCost
+                                                        val addCost = source.unitCost
+                                                        val mergedCost = when {
+                                                            addCost == null -> oldCost
+                                                            oldCost == null -> addCost
+                                                            else -> ((target.quantity * oldCost) + (command.quantity * addCost)) / (target.quantity + command.quantity)
+                                                        }
+                                                        dao.addPurchasedQuantity(target.id, command.quantity, mergedCost)
+                                                        dao.delete(source)
+                                                    }
+                                                } else {
+                                                    dao.updateQuantity(source.id, remaining)
+                                                    if (target == null) {
+                                                        dao.insert(InventoryItem(
+                                                            name = source.name, quantity = command.quantity, unit = source.unit,
+                                                            zone = destination, expiresAt = source.expiresAt, note = source.note,
+                                                            unitCost = source.unitCost
+                                                        ))
+                                                    } else {
+                                                        val oldCost = target.unitCost
+                                                        val addCost = source.unitCost
+                                                        val mergedCost = when {
+                                                            addCost == null -> oldCost
+                                                            oldCost == null -> addCost
+                                                            else -> ((target.quantity * oldCost) + (command.quantity * addCost)) / (target.quantity + command.quantity)
+                                                        }
+                                                        dao.addPurchasedQuantity(target.id, command.quantity, mergedCost)
+                                                    }
+                                                }
+                                                dao.insertMovement(StockMovement(
+                                                    itemId = source.id, itemName = source.name, type = "TRANSFER",
+                                                    quantity = command.quantity, unit = source.unit,
+                                                    fromZone = zone, toZone = destination
+                                                ))
+                                                status = "Перемещено в «$destination»."
+                                            }
+                                        }
+                                        else -> {
+                                            val price = if (costTracking) command.totalPrice else null
+                                            val existing = dao.findMatching(command.itemName, zone, command.unit)
+                                            val oldQty = existing?.quantity ?: 0.0
+                                            val oldUnitCost = existing?.unitCost
+                                            val newUnitPrice = price?.div(command.quantity)
+                                            val weightedCost = when {
+                                                newUnitPrice == null -> oldUnitCost
+                                                oldQty <= 0.0 || oldUnitCost == null -> newUnitPrice
+                                                else -> ((oldQty * oldUnitCost) + (command.quantity * newUnitPrice)) / (oldQty + command.quantity)
+                                            }
+                                            val itemId = if (existing == null) {
+                                                dao.insert(InventoryItem(
+                                                    name = command.itemName, quantity = command.quantity, unit = command.unit,
+                                                    zone = zone, unitCost = newUnitPrice
+                                                ))
+                                            } else {
+                                                dao.addPurchasedQuantity(existing.id, command.quantity, weightedCost)
+                                                existing.id
+                                            }
+                                            if (price != null && price > 0.0) {
+                                                dao.insertPurchase(PurchaseRecord(
+                                                    itemName = command.itemName, quantity = command.quantity, unit = command.unit,
+                                                    totalPrice = price, unitPrice = price / command.quantity, zone = zone
+                                                ))
+                                            }
+                                            dao.insertMovement(StockMovement(
+                                                itemId = itemId, itemName = command.itemName, type = "ADD",
+                                                quantity = command.quantity, unit = command.unit,
+                                                fromZone = null, toZone = zone
+                                            ))
+                                            status = if (price != null && price > 0.0) "Добавлено. Покупка записана: ${formatMoney(price)}."
+                                            else "Добавлено: ${command.itemName}."
+                                        }
                                     }
-                                    if (existing == null) {
-                                        dao.insert(InventoryItem(
-                                            name = command.itemName, quantity = command.quantity, unit = command.unit,
-                                            zone = zone, unitCost = newUnitPrice
-                                        ))
-                                    } else {
-                                        dao.addPurchasedQuantity(existing.id, command.quantity, weightedCost)
-                                    }
-                                    if (price != null && price > 0.0) {
-                                        dao.insertPurchase(PurchaseRecord(
-                                            itemName = command.itemName, quantity = command.quantity, unit = command.unit,
-                                            totalPrice = price, unitPrice = price / command.quantity, zone = zone
-                                        ))
-                                    }
-                                    status = if (price != null && price > 0.0) "Добавлено. Покупка записана: ${formatMoney(price)}."
+                                    pendingCommand = null
+                                }
+                            }
+                        ) { Text("Подтвердить") }                                    status = if (price != null && price > 0.0) "Добавлено. Покупка записана: ${formatMoney(price)}."
                                     else "Добавлено: ${command.itemName}."
                                     pendingCommand = null
                                 }
