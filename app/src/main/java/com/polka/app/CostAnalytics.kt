@@ -31,6 +31,7 @@ import java.util.Locale
 fun CostAnalyticsDialog(dao: InventoryDao, onDismiss: () -> Unit) {
     val items by dao.observeAll().collectAsState(initial = emptyList())
     val purchases by dao.observePurchases().collectAsState(initial = emptyList())
+    val movements by dao.observeMovements().collectAsState(initial = emptyList())
     val stockValue = items.sumOf { (it.unitCost ?: 0.0) * it.quantity }
     val totalSpent = purchases.sumOf { it.totalPrice }
     val monthStart = java.util.Calendar.getInstance().apply {
@@ -84,6 +85,24 @@ fun CostAnalyticsDialog(dao: InventoryDao, onDismiss: () -> Unit) {
                                     fontSize = 10.sp, color = Color(0xFF777D73)
                                 )
                             }
+                        }
+                    }
+                }
+                Divider()
+                Text("Последние изменения запасов", fontWeight = FontWeight.SemiBold)
+                if (movements.isEmpty()) {
+                    Text("История пока пуста.", fontSize = 12.sp, color = Color(0xFF777D73))
+                } else {
+                    movements.take(6).forEach { movement ->
+                        val description = when (movement.type) {
+                            "CONSUME" -> "Израсходовано"
+                            "TRANSFER" -> "Перемещено: ${movement.fromZone} → ${movement.toZone}"
+                            "REMOVE" -> "Удалено из запасов"
+                            else -> "Добавлено"
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("${movement.itemName} · ${movement.quantity} ${movement.unit}", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text("$description · ${SimpleDateFormat("dd.MM.yy HH:mm", Locale.getDefault()).format(Date(movement.createdAt))}", fontSize = 10.sp, color = Color(0xFF777D73))
                         }
                     }
                 }
