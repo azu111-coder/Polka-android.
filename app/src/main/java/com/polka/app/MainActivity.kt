@@ -116,6 +116,7 @@ private fun PolkaHome(dao: InventoryDao) {
     var pendingDelete by remember { mutableStateOf<InventoryItem?>(null) }
     var showCostAnalytics by remember { mutableStateOf(false) }
     var showShoppingList by remember { mutableStateOf(false) }
+    var showExpiryList by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var pendingMove by remember { mutableStateOf<InventoryItem?>(null) }
 
@@ -147,7 +148,7 @@ private fun PolkaHome(dao: InventoryDao) {
                 Text("Мои запасы", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                 val soonCount = allItems.count { it.expiresAt != null && isWithinDays(it.expiresAt, 7) && !isExpired(it.expiresAt) }
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clickable { showExpiryList = true },
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = Tile)
                 ) {
@@ -361,6 +362,10 @@ private fun PolkaHome(dao: InventoryDao) {
 
     if (showShoppingList) {
         ShoppingListDialog(dao = dao, onDismiss = { showShoppingList = false })
+    }
+
+    if (showExpiryList) {
+        ExpiryDialog(items = allItems.filter { it.expiresAt != null }, onDismiss = { showExpiryList = false })
     }
 
     pendingMove?.let { item ->
@@ -786,5 +791,48 @@ private fun MoveItemDialog(
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+    )
+}
+
+
+@Composable
+private fun ExpiryDialog(items: List<InventoryItem>, onDismiss: () -> Unit) {
+    val sorted = items.sortedBy { it.expiresAt }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Сроки годности") },
+        text = {
+            if (sorted.isEmpty()) {
+                Text("Пока нет товаров с указанным сроком годности.", color = Muted)
+            } else {
+                LazyColumn(
+                    modifier = Modifier.height(260.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(sorted, key = { it.id }) { item ->
+                        val expired = item.expiresAt != null && isExpired(item.expiresAt)
+                        val soon = item.expiresAt != null && isWithinDays(item.expiresAt, 7) && !expired
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(item.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("${item.quantity} ${item.unit} · ${item.zone}", color = Muted, fontSize = 11.sp)
+                            Text(
+                                when {
+                                    expired -> "Срок истёк: ${formatDate(item.expiresAt!!)}"
+                                    soon -> "Скоро истекает: ${formatDate(item.expiresAt!!)}"
+                                    else -> "Годен до: ${formatDate(item.expiresAt!!)}"
+                                },
+                                color = when {
+                                    expired -> Danger
+                                    soon -> Warning
+                                    else -> Muted
+                                },
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
     )
 }
