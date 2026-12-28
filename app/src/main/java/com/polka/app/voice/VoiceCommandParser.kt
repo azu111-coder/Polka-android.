@@ -68,6 +68,12 @@ object VoiceCommandParser {
             return parsed.copy(action = "QUERY")
         }
 
+        if (text.startsWith("добавь ") && text.endsWith(" в список покупок")) {
+            val phrase = text.removePrefix("добавь ").removeSuffix(" в список покупок").trim()
+            val shoppingItem = parseQuantityAndItem(phrase) ?: return null
+            return shoppingItem.copy(action = "SHOPPING")
+        }
+
         if (!text.startsWith("добавь ")) return null
         text = text.removePrefix("добавь ").trim()
 
