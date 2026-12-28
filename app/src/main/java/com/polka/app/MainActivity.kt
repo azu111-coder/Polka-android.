@@ -54,7 +54,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.polka.app.data.CostSettings
 import com.polka.app.data.InventoryDao
 import com.polka.app.data.InventoryItem
 import com.polka.app.data.PolkaDatabase
@@ -345,6 +344,13 @@ private fun InventoryItemCard(
                             fontSize = 11.sp
                         )
                     }
+                    if (item.unitCost != null) {
+                        Text(
+                            "Оценка стоимости: ${formatMoney(item.unitCost * item.quantity)}",
+                            color = Accent,
+                            fontSize = 11.sp
+                        )
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(
@@ -508,3 +514,7 @@ private fun isWithinDays(timestamp: Long, days: Int): Boolean {
     startLimit.set(Calendar.MILLISECOND, 999)
     return timestamp >= startToday.timeInMillis && timestamp <= startLimit.timeInMillis
 }
+
+
+private fun formatMoney(value: Double): String =
+    String.format(Locale.getDefault(), "%.2f ₽", value).replace(",00 ₽", " ₽")
