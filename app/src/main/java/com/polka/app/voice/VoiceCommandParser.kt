@@ -33,10 +33,10 @@ object VoiceCommandParser {
     )
 
     private val zones = mapOf(
-        "холодильник" to "Холодильник", "холодильнике" to "Холодильник",
+        "холодильник" to "Холодильник", "холодильнике" to "Холодильник", "холодильника" to "Холодильник",
         "аптечку" to "Аптечка", "аптечка" to "Аптечка", "аптечке" to "Аптечка",
         "ванную" to "Ванная", "ванная" to "Ванная", "ванной" to "Ванная",
-        "гараж" to "Гараж", "гараже" to "Гараж"
+        "гараж" to "Гараж", "гараже" to "Гараж", "гаража" to "Гараж"
     )
 
     fun parseAddCommand(recognizedText: String): ParsedAddCommand? {
@@ -101,7 +101,7 @@ object VoiceCommandParser {
             else token.replace(',', '.').toDoubleOrNull() ?: return null
         }
         val phrase = quantityMatch?.groupValues?.get(2) ?: value.trim()
-        val words = phrase.split(Regex("\\s+"))
+        val normalizedPhrase = phrase.trim().let { mapOf("молока" to "молоко", "воды" to "вода", "гречки" to "гречка", "батареек" to "батарейки", "таблеток" to "таблетки", "хлеба" to "хлеб", "яиц" to "яйца").getOrDefault(it, it) }\n        val words = normalizedPhrase.split(Regex("\\s+"))
         val unitIndex = words.indexOfFirst { it in units }
         val unit = if (unitIndex >= 0) words[unitIndex] else "шт."
         val name = if (unitIndex >= 0) {
