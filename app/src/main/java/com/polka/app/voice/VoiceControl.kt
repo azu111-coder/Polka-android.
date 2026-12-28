@@ -17,10 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -46,7 +49,9 @@ private val VoiceAccent = Color(0xFF66765D)
 fun VoiceControl(dao: InventoryDao) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf("Нажми и скажи: «Добавь две упаковки батареек в гараж»") }
+    var status by remember { mutableStateOf("Нажми и скажи, что нужно добавить") }
+    var pendingCommand by remember { mutableStateOf<ParsedAddCommand?>(null) }
+
     val recognizer = remember(context) {
         if (SpeechRecognizer.isRecognitionAvailable(context)) {
             SpeechRecognizer.createSpeechRecognizer(context)
@@ -66,14 +71,18 @@ fun VoiceControl(dao: InventoryDao) {
             override fun onReadyForSpeech(params: android.os.Bundle?) {
                 status = "Слушаю тебя…"
             }
+
             override fun onBeginningOfSpeech() {
                 status = "Говори команду…"
             }
+
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
+
             override fun onEndOfSpeech() {
                 status = "Обрабатываю…"
             }
+
             override fun onError(error: Int) {
                 status = when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH -> "Не разобрал фразу. Попробуй ещё раз."
@@ -82,6 +91,7 @@ fun VoiceControl(dao: InventoryDao) {
                     else -> "Не удалось распознать речь. Попробуй ещё раз."
                 }
             }
+
             override fun onResults(results: android.os.Bundle?) {
                 val phrase = results
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -90,26 +100,22 @@ fun VoiceControl(dao: InventoryDao) {
                     status = "Не расслышал команду."
                     return
                 }
+
                 val command = VoiceCommandParser.parseAddCommand(phrase)
                 if (command == null) {
-                    status = "Услышал: «$phrase». Пока понимаю команды вида «Добавь 2 молока в холодильник»."
+                    pendingCommand = null
+                    status = "Услышал: «$phrase». Пока поддерживается добавление предметов в одну из четырёх зон."
                     return
                 }
-                scope.launch {
-                    dao.insert(
-                        InventoryItem(
-                            name = command.itemName,
-                            quantity = command.quantity,
-                            unit = command.unit,
-                            zone = command.zone
-                        )
-                    )
-                    status = "Добавил: ${command.itemName} — ${command.quantity} ${command.unit}, ${command.zone}."
-                }
+
+                pendingCommand = command
+                status = "Проверь, правильно ли я понял команду."
             }
+
             override fun onPartialResults(partialResults: android.os.Bundle?) = Unit
             override fun onEvent(eventType: Int, params: android.os.Bundle?) = Unit
         })
+
         onDispose {
             recognizer?.cancel()
             recognizer?.destroy()
@@ -117,6 +123,7 @@ fun VoiceControl(dao: InventoryDao) {
     }
 
     fun startListening() {
+        pendingCommand = null
         if (recognizer == null) {
             status = "На устройстве не найден сервис распознавания речи."
         } else {
@@ -128,32 +135,82 @@ fun VoiceControl(dao: InventoryDao) {
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) startListening() else status = "Без доступа к микрофону голосовой ввод не работает."
+        if (granted) startListening()
+        else status = "Без доступа к микрофону голосовой ввод не работает."
     }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                val granted = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.RECORD_AUDIO
-                ) == PackageManager.PERMISSION_GRANTED
-                if (granted) startListening() else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            },
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = VoiceAccent)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 17.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(Icons.Rounded.Mic, contentDescription = "Голосовой ввод", tint = Color.White)
-            Column {
-                Text("Сказать Полке", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Text(status, color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        val granted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (granted) startListening()
+                        else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Icon(Icons.Rounded.Mic, contentDescription = "Голосовой ввод", tint = Color.White)
+                Column {
+                    Text("Сказать Полке", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Text(status, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                }
+            }
+
+            pendingCommand?.let { command ->
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        "Добавить: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp
+                    )
+                    Text("Место: ${command.zone}", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    dao.insert(
+                                        InventoryItem(
+                                            name = command.itemName,
+                                            quantity = command.quantity,
+                                            unit = command.unit,
+                                            zone = command.zone
+                                        )
+                                    )
+                                    status = "Добавлено: ${command.itemName}."
+                                    pendingCommand = null
+                                }
+                            }
+                        ) {
+                            Text("Подтвердить")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                pendingCommand = null
+                                status = "Отменено. Ничего не добавлено."
+                            }
+                        ) {
+                            Text("Отмена")
+                        }
+                    }
+                }
             }
         }
     }
 }
+
+private fun formatVoiceQuantity(value: Double): String =
+    if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
