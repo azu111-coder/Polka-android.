@@ -205,9 +205,25 @@ fun VoiceControl(dao: InventoryDao) {
 
                         }
                     }
+                    if (selectedZone == null) {
+                        Text("Выбери место хранения:", color = VoiceInk, fontSize = 15.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            storageZones.chunked(2).forEach { pair ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    pair.forEach { zone ->
+                                        OutlinedButton(onClick = { selectedZone = zone; status = "Выбрано место: $zone. Нажми «Внести» для подтверждения." }, modifier = Modifier.weight(1f)) {
+                                            Text(zone, fontSize = 14.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if (command.action != "SHOPPING") {
+                        Text("Место: $selectedZone", color = VoiceMuted, fontSize = 14.sp)
+                    }
                         Button(
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = true,
+                            enabled = selectedZone != null || command.action == "SHOPPING",
                             onClick = {
                                 scope.launch {
                                     if (command.action == "ADD" && includePrice && (priceText.replace(',', '.').toDoubleOrNull() ?: 0.0) <= 0.0) {
@@ -330,22 +346,6 @@ fun VoiceControl(dao: InventoryDao) {
                                 }
                             }
                         ) { Text("Внести", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
-                    if (selectedZone == null) {
-                        Text("Выбери место хранения:", color = VoiceInk, fontSize = 15.sp)
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            storageZones.chunked(2).forEach { pair ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    pair.forEach { zone ->
-                                        OutlinedButton(onClick = { selectedZone = zone }, modifier = Modifier.weight(1f)) {
-                                            Text(zone, fontSize = 14.sp)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } else if (command.action != "SHOPPING") {
-                        Text("Место: $selectedZone", color = VoiceMuted, fontSize = 14.sp)
-                    }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
 
                         OutlinedButton(
