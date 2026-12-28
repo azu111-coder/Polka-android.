@@ -83,7 +83,7 @@ object VoiceCommandParser {
         if (zoneMatch != null) text = text.substring(0, zoneMatch.range.first).trim()
 
         var price: Double? = null
-        val priceMatch = Regex("(?:,?\\s*)(?:за\\s+)?([0-9]+(?:[,.][0-9]{1,2})?|сто|двести|триста|четыреста|пятьсот|шестьсот|семьсот|восемьсот|девятьсот|тысяча|тысячу|тысячи)\\s*(?:рублей|рубля|рубль|руб)\\s*$").find(text)
+        val priceMatch = Regex("(?:,?\\s*)(?:за\\s+)?([0-9]+(?:[,.][0-9]{1,2})?|сто|двести|триста|четыреста|пятьсот|шестьсот|семьсот|восемьсот|девятьсот|тысяча|тысячу|тысячи)\\s*(?:рублей|рубля|рубль|руб|р)\\s*$").find(text)
         if (priceMatch != null) {
             val token = priceMatch.groupValues[1]
             price = spokenPrices[token] ?: token.replace(',', '.').toDoubleOrNull()
