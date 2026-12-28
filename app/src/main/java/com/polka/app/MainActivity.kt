@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -40,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -256,6 +258,8 @@ private fun PolkaHome(dao: InventoryDao) {
                     }
                     TextButton(onClick = { showAddDialog = true }) { Text("+ Добавить") }
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                ZoneScene(zoneName = selectedZone!!, itemCount = zoneItems.size)
                 Spacer(modifier = Modifier.height(12.dp))
                 if (zoneItems.isEmpty()) {
                     Column(
@@ -643,6 +647,182 @@ private fun ZoneCard(zone: StorageZone, count: Int, onClick: () -> Unit) {
                 Text(zone.subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
                 Spacer(modifier = Modifier.height(7.dp))
                 Text("$count позиций", color = AccentDeep, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun ZoneScene(zoneName: String, itemCount: Int) {
+    var isOpen by remember(zoneName) { mutableStateOf(false) }
+    val reveal by animateFloatAsState(
+        targetValue = if (isOpen) 1f else 0f,
+        label = "zone-opening"
+    )
+    val scene = when (zoneName) {
+        "Холодильник" -> Triple(Color(0xFF8F3934), Color(0xFFB94D43), "КУХНЯ · ХОЛОД")
+        "Гараж" -> Triple(Color(0xFF414B49), Color(0xFF788078), "WORKSHOP · GARAGE")
+        "Аптечка" -> Triple(Color(0xFFE7E9DE), Color(0xFFB7C7B4), "ЗДОРОВЬЕ · УХОД")
+        else -> Triple(Color(0xFFDCE8E2), Color(0xFF9FBDB2), "ВАННАЯ · УХОД")
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth().height(218.dp),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = scene.first),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .background(Brush.linearGradient(listOf(scene.first, scene.second)))
+                .padding(16.dp)
+        ) {
+            Column(modifier = Modifier.align(Alignment.TopStart)) {
+                Text(scene.third, color = Color.White.copy(alpha = 0.78f), fontSize = 9.sp, letterSpacing = 2.sp)
+                Text(
+                    when (zoneName) {
+                        "Холодильник" -> "Свежие запасы"
+                        "Гараж" -> "Твоя мастерская"
+                        "Аптечка" -> "Домашняя аптечка"
+                        else -> "Пространство ухода"
+                    },
+                    color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold
+                )
+            }
+            when (zoneName) {
+                "Холодильник" -> {
+                    Box(
+                        modifier = Modifier.align(Alignment.BottomCenter).width(158.dp).height(132.dp)
+                            .background(Color(0xFF4D5550), RoundedCornerShape(13.dp))
+                            .border(3.dp, Color(0xFFE7D8C8), RoundedCornerShape(13.dp))
+                            .padding(9.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            repeat(3) { shelf ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().height(27.dp)
+                                        .background(Color(0xFFECE9DD).copy(alpha = 0.92f), RoundedCornerShape(5.dp))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    repeat(4) { n ->
+                                        Box(
+                                            modifier = Modifier.weight(1f).fillMaxSize()
+                                                .background(
+                                                    listOf(Color(0xFFE7C77C), Color(0xFF9FB68A), Color(0xFFD78E72), Color(0xFFE8E3D3))[(shelf + n) % 4],
+                                                    RoundedCornerShape(4.dp)
+                                                )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier.align(Alignment.BottomCenter).offset(x = (-37 * reveal).dp)
+                            .width(76.dp).height(126.dp)
+                            .background(Color(0xFFB93F37), RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
+                            .border(2.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
+                    ) {
+                        Box(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).width(4.dp).height(43.dp).background(Color(0xFFFFD8C7), RoundedCornerShape(4.dp)))
+                    }
+                    Box(
+                        modifier = Modifier.align(Alignment.BottomCenter).offset(x = (37 * reveal).dp)
+                            .width(76.dp).height(126.dp)
+                            .background(Color(0xFF9F332E), RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp))
+                            .border(2.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp))
+                    ) {
+                        Box(Modifier.align(Alignment.CenterStart).padding(start = 8.dp).width(4.dp).height(43.dp).background(Color(0xFFFFD8C7), RoundedCornerShape(4.dp)))
+                    }
+                }
+                "Гараж" -> {
+                    Box(
+                        modifier = Modifier.align(Alignment.BottomCenter).width(208.dp).height(122.dp)
+                            .background(Color(0xFF252D2B), RoundedCornerShape(10.dp))
+                            .border(3.dp, Color(0xFFC5B99D), RoundedCornerShape(10.dp))
+                    ) {
+                        Row(
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(100.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            repeat(3) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    repeat(3) {
+                                        Box(Modifier.width(38.dp).height(5.dp).background(Color(0xFFB3A58A), RoundedCornerShape(2.dp)))
+                                    }
+                                }
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-42 * reveal).dp)
+                                .fillMaxWidth().height(68.dp).background(Color(0xFF9BA19A), RoundedCornerShape(7.dp))
+                                .padding(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            repeat(4) {
+                                Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF626D68), RoundedCornerShape(3.dp)))
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    Box(
+                        modifier = Modifier.align(Alignment.BottomCenter).width(176.dp).height(122.dp)
+                            .background(Color(0xFFE9E6D9), RoundedCornerShape(12.dp))
+                            .border(3.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(12.dp))
+                            .padding(10.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            repeat(3) { shelf ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().weight(1f)
+                                        .background(Color(0xFFD0D8C9), RoundedCornerShape(5.dp))
+                                        .padding(5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    repeat(4) { n ->
+                                        Box(
+                                            Modifier.weight(1f).fillMaxSize().background(
+                                                if (zoneName == "Аптечка") {
+                                                    listOf(Color(0xFFF7F5E9), Color(0xFFB85E58), Color(0xFF83A18C), Color.White)[(shelf + n) % 4]
+                                                } else {
+                                                    listOf(Color(0xFF9DBDB3), Color(0xFFF1E5CF), Color(0xFFB7A58D), Color(0xFFE8F0E9))[(shelf + n) % 4]
+                                                },
+                                                RoundedCornerShape(4.dp)
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Box(
+                            Modifier.align(Alignment.Center).offset(x = (if (isOpen) 92 else 0).dp)
+                                .width(78.dp).height(110.dp)
+                                .background(scene.second, RoundedCornerShape(8.dp))
+                                .border(2.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(8.dp))
+                        )
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier.align(Alignment.BottomEnd),
+                horizontalAlignment = Alignment.End
+            ) {
+                Text("$itemCount позиций внутри", color = Color.White.copy(alpha = 0.9f), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    if (isOpen) "Закрыть пространство  ×" else "Открыть пространство  ↗",
+                    color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.background(Color(0xFFF8F7EF), RoundedCornerShape(18.dp))
+                        .clickable { isOpen = !isOpen }.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
             }
         }
     }
