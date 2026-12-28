@@ -36,6 +36,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -64,6 +67,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import com.polka.app.data.InventoryDao
 import com.polka.app.data.InventoryItem
 import com.polka.app.data.ShoppingListItem
@@ -90,19 +96,48 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val dao = PolkaDatabase.getInstance(applicationContext).inventoryDao()
+        val prefs = getSharedPreferences("polka_preferences", MODE_PRIVATE)
         setContent {
-            MaterialTheme(
-                colorScheme = lightColorScheme(
-                    primary = Accent,
-                    onPrimary = Color.White,
-                    background = Paper,
-                    surface = Tile,
-                    onSurface = Ink,
-                    secondary = AccentDeep,
-                    surfaceVariant = Color(0xFFE5E9DA)
-                )
-            ) {
-                PolkaHome(dao)
+            var fontScale by remember { mutableStateOf(prefs.getFloat("font_scale", 1.15f)) }
+            var themeName by remember { mutableStateOf(prefs.getString("theme", "Оливковая") ?: "Оливковая") }
+            val baseDensity = LocalDensity.current
+            val dark = themeName == "Тёмная"
+            val primaryColor = when (themeName) {
+                "Мятная" -> Color(0xFF527C70)
+                "Тёмная" -> Color(0xFFB7C99D)
+                else -> Accent
+            }
+            val backgroundColor = when (themeName) {
+                "Мятная" -> Color(0xFFE8F1EC)
+                "Тёмная" -> Color(0xFF20251F)
+                else -> Paper
+            }
+            val surfaceColor = when (themeName) {
+                "Мятная" -> Color(0xFFF6FBF7)
+                "Тёмная" -> Color(0xFF30382F)
+                else -> Tile
+            }
+            val textColor = if (dark) Color(0xFFF1F3EA) else Ink
+            CompositionLocalProvider(LocalDensity provides Density(baseDensity.density, fontScale)) {
+                MaterialTheme(
+                    colorScheme = lightColorScheme(
+                        primary = primaryColor,
+                        onPrimary = if (dark) Color(0xFF20251F) else Color.White,
+                        background = backgroundColor,
+                        surface = surfaceColor,
+                        onSurface = textColor,
+                        secondary = primaryColor,
+                        surfaceVariant = if (dark) Color(0xFF414B3F) else Color(0xFFE5E9DA)
+                    )
+                ) {
+                    PolkaHome(
+                        dao = dao,
+                        fontScale = fontScale,
+                        themeName = themeName,
+                        onFontScaleChange = { fontScale = it; prefs.edit().putFloat("font_scale", it).apply() },
+                        onThemeChange = { themeName = it; prefs.edit().putString("theme", it).apply() }
+                    )
+                }
             }
         }
     }
@@ -115,7 +150,7 @@ private data class StorageZone(
 )
 
 @Composable
-private fun PolkaHome(dao: InventoryDao) {
+private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, onFontScaleChange: (Float) -> Unit, onThemeChange: (String) -> Unit) {
     val zones = listOf(
         StorageZone("Холодильник", "Продукты и сроки годности", Icons.Rounded.Kitchen),
         StorageZone("Аптечка", "Лекарства и полезные запасы", Icons.Rounded.MedicalServices),
@@ -133,10 +168,12 @@ private fun PolkaHome(dao: InventoryDao) {
     var showExpiryList by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var pendingMove by remember { mutableStateOf<InventoryItem?>(null) }
+    var showSettings by remember { mutableStateOf(false) }
 
     // Keep the app on its home screen; use Android's back gesture for in-app navigation.
     BackHandler(enabled = true) {
         when {
+            showSettings -> showSettings = false
             showAddDialog -> showAddDialog = false
             editingItem != null -> editingItem = null
             pendingDelete != null -> pendingDelete = null
@@ -165,10 +202,14 @@ private fun PolkaHome(dao: InventoryDao) {
                 if (selectedZone != null) {
                     Text(
                         "← Назад",
-                        color = Accent,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.clickable { selectedZone = null }.padding(8.dp),
                         fontWeight = FontWeight.SemiBold
                     )
+                } else {
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Настройки", tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(18.dp))
@@ -329,6 +370,32 @@ private fun PolkaHome(dao: InventoryDao) {
                 }
             }
         }
+    }
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("Настройки") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Размер шрифта", fontWeight = FontWeight.SemiBold)
+                    listOf("Обычный" to 1.0f, "Крупный" to 1.15f, "Очень крупный" to 1.3f, "Максимальный" to 1.5f).forEach { (label, value) ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onFontScaleChange(value) }) {
+                            RadioButton(selected = fontScale == value, onClick = { onFontScaleChange(value) })
+                            Text(label)
+                        }
+                    }
+                    Text("Цвет приложения", fontWeight = FontWeight.SemiBold)
+                    listOf("Оливковая", "Мятная", "Тёмная").forEach { name ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onThemeChange(name) }) {
+                            RadioButton(selected = themeName == name, onClick = { onThemeChange(name) })
+                            Text(name)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Готово") } }
+        )
     }
 
     if (showAddDialog && selectedZone != null) {
