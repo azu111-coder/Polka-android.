@@ -5,6 +5,17 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val ciVersionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+
+val polkaStoreFile = System.getenv("POLKA_KEYSTORE_FILE")
+val polkaStorePassword = System.getenv("POLKA_KEYSTORE_PASSWORD")
+val polkaKeyAlias = System.getenv("POLKA_KEY_ALIAS")
+val polkaKeyPassword = System.getenv("POLKA_KEY_PASSWORD")
+val hasPolkaSigning = !polkaStoreFile.isNullOrBlank() &&
+    !polkaStorePassword.isNullOrBlank() &&
+    !polkaKeyAlias.isNullOrBlank() &&
+    !polkaKeyPassword.isNullOrBlank()
+
 android {
     namespace = "com.polka.app"
     compileSdk = 35
@@ -13,8 +24,27 @@ android {
         applicationId = "com.polka.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = ciVersionCode
+        versionName = "0.1.$ciVersionCode"
+    }
+
+    signingConfigs {
+        if (hasPolkaSigning) {
+            create("polkaRelease") {
+                storeFile = file(polkaStoreFile!!)
+                storePassword = polkaStorePassword
+                keyAlias = polkaKeyAlias
+                keyPassword = polkaKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            if (hasPolkaSigning) {
+                signingConfig = signingConfigs.getByName("polkaRelease")
+            }
+        }
     }
 
     buildFeatures {
