@@ -128,7 +128,7 @@ object VoiceCommandParser {
     internal fun normalizeItemName(value: String): String {
         val aliases = mapOf(
             "молока" to "молоко", "молоки" to "молоко", "молокоф" to "молоко",
-            "молочко" to "молоко", "молочко" to "молоко",
+            "молочко" to "молоко",
             "воды" to "вода", "водичка" to "вода",
             "гречки" to "гречка", "гречу" to "гречка",
             "батареек" to "батарейки", "батарейка" to "батарейки",
