@@ -3,6 +3,7 @@ package com.polka.app
 import android.app.DatePickerDialog
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
@@ -132,6 +133,12 @@ private fun PolkaHome(dao: InventoryDao) {
     var showExpiryList by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var pendingMove by remember { mutableStateOf<InventoryItem?>(null) }
+
+    // Android system back gesture: return from a storage zone to the home screen.
+    // At the home screen, leave the system back behavior untouched.
+    BackHandler(enabled = selectedZone != null) {
+        selectedZone = null
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Paper) {
         Column(
