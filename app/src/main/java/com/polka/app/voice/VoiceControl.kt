@@ -22,6 +22,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,23 +40,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.polka.app.data.CostSettings
 import com.polka.app.data.InventoryDao
 import com.polka.app.data.InventoryItem
+import com.polka.app.data.PurchaseRecord
 import kotlinx.coroutines.launch
 
 private val VoiceAccent = Color(0xFF66765D)
+private val storageZones = listOf("Холодильник", "Аптечка", "Ванная", "Гараж")
 
 @Composable
 fun VoiceControl(dao: InventoryDao) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val costSettings = remember(context) { CostSettings(context) }
+    var costTracking by remember { mutableStateOf(costSettings.isEnabled()) }
     var status by remember { mutableStateOf("Нажми и скажи, что нужно добавить") }
     var pendingCommand by remember { mutableStateOf<ParsedAddCommand?>(null) }
+    var selectedZone by remember { mutableStateOf<String?>(null) }
 
     val recognizer = remember(context) {
-        if (SpeechRecognizer.isRecognitionAvailable(context)) {
-            SpeechRecognizer.createSpeechRecognizer(context)
-        } else null
+        if (SpeechRecognizer.isRecognitionAvailable(context)) SpeechRecognizer.createSpeechRecognizer(context) else null
     }
     val speechIntent = remember {
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -68,21 +73,11 @@ fun VoiceControl(dao: InventoryDao) {
 
     DisposableEffect(recognizer, dao) {
         recognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: android.os.Bundle?) {
-                status = "Слушаю тебя…"
-            }
-
-            override fun onBeginningOfSpeech() {
-                status = "Говори команду…"
-            }
-
+            override fun onReadyForSpeech(params: android.os.Bundle?) { status = "Слушаю тебя…" }
+            override fun onBeginningOfSpeech() { status = "Говори команду…" }
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
-
-            override fun onEndOfSpeech() {
-                status = "Обрабатываю…"
-            }
-
+            override fun onEndOfSpeech() { status = "Обрабатываю…" }
             override fun onError(error: Int) {
                 status = when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH -> "Не разобрал фразу. Попробуй ещё раз."
@@ -91,31 +86,25 @@ fun VoiceControl(dao: InventoryDao) {
                     else -> "Не удалось распознать речь. Попробуй ещё раз."
                 }
             }
-
             override fun onResults(results: android.os.Bundle?) {
-                val phrase = results
-                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull()
+                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 if (phrase.isNullOrBlank()) {
                     status = "Не расслышал команду."
                     return
                 }
-
                 val command = VoiceCommandParser.parseAddCommand(phrase)
                 if (command == null) {
                     pendingCommand = null
-                    status = "Услышал: «$phrase». Пока поддерживается добавление предметов в одну из четырёх зон."
+                    status = "Услышал: «$phrase». Попробуй: «Добавь литр молока за 100 рублей»."
                     return
                 }
-
                 pendingCommand = command
+                selectedZone = command.zone
                 status = "Проверь, правильно ли я понял команду."
             }
-
             override fun onPartialResults(partialResults: android.os.Bundle?) = Unit
             override fun onEvent(eventType: Int, params: android.os.Bundle?) = Unit
         })
-
         onDispose {
             recognizer?.cancel()
             recognizer?.destroy()
@@ -124,19 +113,15 @@ fun VoiceControl(dao: InventoryDao) {
 
     fun startListening() {
         pendingCommand = null
-        if (recognizer == null) {
-            status = "На устройстве не найден сервис распознавания речи."
-        } else {
+        if (recognizer == null) status = "На устройстве не найден сервис распознавания речи."
+        else {
             status = "Подключаю микрофон…"
             recognizer.startListening(speechIntent)
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) startListening()
-        else status = "Без доступа к микрофону голосовой ввод не работает."
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startListening() else status = "Без доступа к микрофону голосовой ввод не работает."
     }
 
     Card(
@@ -149,16 +134,10 @@ fun VoiceControl(dao: InventoryDao) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        val granted = ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.RECORD_AUDIO
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (granted) startListening()
-                        else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    },
+                modifier = Modifier.fillMaxWidth().clickable {
+                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                    if (granted) startListening() else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -169,42 +148,89 @@ fun VoiceControl(dao: InventoryDao) {
                 }
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Учитывать стоимость", color = Color.White, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                    Text(if (costTracking) "Цены и покупки сохраняются" else "Обычный учёт без цен", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                }
+                Switch(checked = costTracking, onCheckedChange = {
+                    costTracking = it
+                    costSettings.setEnabled(it)
+                })
+            }
+
             pendingCommand?.let { command ->
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(
                         "Добавить: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}",
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp
+                        color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp
                     )
-                    Text("Место: ${command.zone}", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                    if (costTracking && command.totalPrice != null) {
+                        val unitPrice = command.totalPrice / command.quantity
+                        Text("Покупка: ${formatMoney(command.totalPrice)} · ${formatMoney(unitPrice)} за ${command.unit}", color = Color.White, fontSize = 12.sp)
+                    } else if (costTracking) {
+                        Text("Цену можно добавить словами: «за 100 рублей».", color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp)
+                    }
+                    if (selectedZone == null) {
+                        Text("Выбери место хранения:", color = Color.White, fontSize = 12.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            storageZones.chunked(2).forEach { pair ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    pair.forEach { zone ->
+                                        OutlinedButton(onClick = { selectedZone = zone }, modifier = Modifier.weight(1f)) {
+                                            Text(zone, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text("Место: $selectedZone", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
+                            enabled = selectedZone != null,
                             onClick = {
                                 scope.launch {
-                                    dao.insert(
-                                        InventoryItem(
-                                            name = command.itemName,
-                                            quantity = command.quantity,
-                                            unit = command.unit,
-                                            zone = command.zone
-                                        )
-                                    )
-                                    status = "Добавлено: ${command.itemName}."
+                                    val zone = selectedZone ?: return@launch
+                                    val price = if (costTracking) command.totalPrice else null
+                                    val existing = dao.findMatching(command.itemName, zone, command.unit)
+                                    val oldQty = existing?.quantity ?: 0.0
+                                    val oldUnitCost = existing?.unitCost
+                                    val newUnitPrice = price?.div(command.quantity)
+                                    val weightedCost = when {
+                                        newUnitPrice == null -> oldUnitCost
+                                        oldQty <= 0.0 || oldUnitCost == null -> newUnitPrice
+                                        else -> ((oldQty * oldUnitCost) + (command.quantity * newUnitPrice)) / (oldQty + command.quantity)
+                                    }
+                                    if (existing == null) {
+                                        dao.insert(InventoryItem(
+                                            name = command.itemName, quantity = command.quantity, unit = command.unit,
+                                            zone = zone, unitCost = newUnitPrice
+                                        ))
+                                    } else {
+                                        dao.addPurchasedQuantity(existing.id, command.quantity, weightedCost)
+                                    }
+                                    if (price != null && price > 0.0) {
+                                        dao.insertPurchase(PurchaseRecord(
+                                            itemName = command.itemName, quantity = command.quantity, unit = command.unit,
+                                            totalPrice = price, unitPrice = price / command.quantity, zone = zone
+                                        ))
+                                    }
+                                    status = if (price != null && price > 0.0) "Добавлено. Покупка записана: ${formatMoney(price)}."
+                                    else "Добавлено: ${command.itemName}."
                                     pendingCommand = null
                                 }
                             }
-                        ) {
-                            Text("Подтвердить")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                pendingCommand = null
-                                status = "Отменено. Ничего не добавлено."
-                            }
-                        ) {
-                            Text("Отмена")
-                        }
+                        ) { Text("Подтвердить") }
+                        OutlinedButton(onClick = {
+                            pendingCommand = null
+                            status = "Отменено. Ничего не добавлено."
+                        }) { Text("Отмена") }
                     }
                 }
             }
@@ -214,3 +240,6 @@ fun VoiceControl(dao: InventoryDao) {
 
 private fun formatVoiceQuantity(value: Double): String =
     if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+
+private fun formatMoney(value: Double): String =
+    String.format(java.util.Locale.getDefault(), "%.2f ₽", value).replace(",00 ₽", " ₽")
