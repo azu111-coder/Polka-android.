@@ -641,6 +641,7 @@ private fun ShoppingListDialog(dao: InventoryDao, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var quantity by remember { mutableStateOf("1") }
     var unit by remember { mutableStateOf("шт.") }
+    var purchasedEntry by remember { mutableStateOf<ShoppingListItem?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -693,8 +694,8 @@ private fun ShoppingListDialog(dao: InventoryDao, onDismiss: () -> Unit) {
                                     Text(entry.name, fontWeight = FontWeight.Medium, fontSize = 13.sp)
                                     Text("${formatQuantity(entry.quantity)} ${entry.unit}", color = Muted, fontSize = 11.sp)
                                 }
-                                TextButton(onClick = { scope.launch { dao.deleteShoppingItem(entry) } }) {
-                                    Text("Куплено", color = Accent, fontSize = 12.sp)
+                                TextButton(onClick = { purchasedEntry = entry }) {
+                                    Text("В запасы", color = Accent, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -704,6 +705,41 @@ private fun ShoppingListDialog(dao: InventoryDao, onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
     )
+
+    purchasedEntry?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { purchasedEntry = null },
+            title = { Text("Куда положить покупку?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("${entry.name} · ${formatQuantity(entry.quantity)} ${entry.unit}")
+                    listOf("Холодильник", "Аптечка", "Ванная", "Гараж").forEach { zone ->
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    val existing = dao.findMatching(entry.name, zone, entry.unit)
+                                    val id = if (existing == null) {
+                                        dao.insert(InventoryItem(name = entry.name, quantity = entry.quantity, unit = entry.unit, zone = zone))
+                                    } else {
+                                        dao.updateQuantity(existing.id, existing.quantity + entry.quantity)
+                                        existing.id
+                                    }
+                                    dao.insertMovement(StockMovement(
+                                        itemId = id, itemName = entry.name, type = "ADD",
+                                        quantity = entry.quantity, unit = entry.unit, fromZone = null, toZone = zone
+                                    ))
+                                    dao.deleteShoppingItem(entry)
+                                    purchasedEntry = null
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(zone) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { purchasedEntry = null }) { Text("Отмена") } }
+        )
+    }
 }
 
 @Composable
