@@ -52,6 +52,17 @@ object VoiceCommandParser {
             return parsed.copy(zone = from, action = "TRANSFER", sourceZone = from, destinationZone = to)
         }
 
+        val deletePrefix = listOf("удали ", "удалить ", "убрать ")
+            .firstOrNull { text.startsWith(it) }
+        if (deletePrefix != null) {
+            var rest = text.removePrefix(deletePrefix).trim()
+            val zoneMatch = Regex("\\s+из\\s+(холодильника|аптечки|ванной|гаража)$").find(rest)
+            val zone = zoneMatch?.groupValues?.get(1)?.let { zoneFor(it) }
+            if (zoneMatch != null) rest = rest.substring(0, zoneMatch.range.first).trim()
+            val parsed = parseQuantityAndItem(rest) ?: return null
+            return parsed.copy(zone = zone, action = "DELETE", sourceZone = zone)
+        }
+
         val consumePrefix = listOf("использовал ", "использовала ", "израсходовал ", "израсходовала ", "спиши ", "убери ")
             .firstOrNull { text.startsWith(it) }
         if (consumePrefix != null) {
