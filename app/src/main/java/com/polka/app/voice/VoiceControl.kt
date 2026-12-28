@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -166,7 +167,7 @@ fun VoiceControl(dao: InventoryDao) {
 
             pendingCommand?.let { command ->
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().imePadding(),
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFF9FAF4)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -217,8 +218,9 @@ fun VoiceControl(dao: InventoryDao) {
                     } else if (command.action != "SHOPPING") {
                         Text("Место: $selectedZone", color = VoiceMuted, fontSize = 14.sp)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
+                            modifier = Modifier.fillMaxWidth(),
                             enabled = selectedZone != null && (!includePrice || (priceText.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0),
                             onClick = {
                                 scope.launch {
@@ -337,11 +339,14 @@ fun VoiceControl(dao: InventoryDao) {
                                     pendingCommand = null
                                 }
                             }
-                        ) { Text("Подтвердить", fontSize = 15.sp) }
-                        OutlinedButton(onClick = {
-                            pendingCommand = null
-                            status = "Отменено. Ничего не добавлено."
-                        }) { Text("Отмена", fontSize = 15.sp) }
+                        ) { Text("Внести", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                        OutlinedButton(
+                            onClick = {
+                                pendingCommand = null
+                                status = "Отменено. Ничего не добавлено."
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Отмена", fontSize = 15.sp) }
                     }
                 }
                 }
