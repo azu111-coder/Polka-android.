@@ -621,3 +621,101 @@ private fun isWithinDays(timestamp: Long, days: Int): Boolean {
 
 private fun formatMoney(value: Double): String =
     String.format(Locale.getDefault(), "%.2f ₽", value).replace(",00 ₽", " ₽")
+
+
+@Composable
+private fun ShoppingListDialog(dao: InventoryDao, onDismiss: () -> Unit) {
+    val list by dao.observeShoppingList().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var quantity by remember { mutableStateOf("1") }
+    var unit by remember { mutableStateOf("шт.") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Список покупок") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Что купить") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = quantity, onValueChange = { quantity = it },
+                        label = { Text("Количество") }, modifier = Modifier.weight(1f), singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = unit, onValueChange = { unit = it },
+                        label = { Text("Единица") }, modifier = Modifier.weight(1f), singleLine = true
+                    )
+                }
+                Button(
+                    enabled = name.isNotBlank() && (quantity.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0 && unit.isNotBlank(),
+                    onClick = {
+                        scope.launch {
+                            dao.insertShoppingItem(
+                                ShoppingListItem(
+                                    name = name.trim(),
+                                    quantity = quantity.replace(',', '.').toDoubleOrNull() ?: 1.0,
+                                    unit = unit.trim()
+                                )
+                            )
+                            name = ""
+                            quantity = "1"
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Добавить в список") }
+                Text("Нужно купить: ${list.size}", fontWeight = FontWeight.SemiBold)
+                if (list.isEmpty()) {
+                    Text("Список пока пуст.", color = Muted, fontSize = 12.sp)
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.height(210.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(list, key = { it.id }) { entry ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(entry.name, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                                    Text("${formatQuantity(entry.quantity)} ${entry.unit}", color = Muted, fontSize = 11.sp)
+                                }
+                                TextButton(onClick = { scope.launch { dao.deleteShoppingItem(entry) } }) {
+                                    Text("Куплено", color = Accent, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
+    )
+}
+
+@Composable
+private fun MoveItemDialog(
+    item: InventoryItem,
+    onDismiss: () -> Unit,
+    onMove: (String) -> Unit
+) {
+    val destinations = listOf("Холодильник", "Аптечка", "Ванная", "Гараж").filter { it != item.zone }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Переместить товар") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${item.name} · ${formatQuantity(item.quantity)} ${item.unit}")
+                Text("Сейчас: ${item.zone}", color = Muted, fontSize = 12.sp)
+                destinations.forEach { destination ->
+                    OutlinedButton(onClick = { onMove(destination) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(destination)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+    )
+}
