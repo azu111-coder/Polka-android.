@@ -16,6 +16,12 @@ object VoiceCommandParser {
         "семь" to 7.0, "восемь" to 8.0, "девять" to 9.0,
         "десять" to 10.0
     )
+    private val spokenPrices = mapOf(
+        "сто" to 100.0, "двести" to 200.0, "триста" to 300.0, "четыреста" to 400.0,
+        "пятьсот" to 500.0, "шестьсот" to 600.0, "семьсот" to 700.0,
+        "восемьсот" to 800.0, "девятьсот" to 900.0,
+        "тысяча" to 1000.0, "тысячу" to 1000.0, "тысячи" to 2000.0
+    )
     private val units = setOf(
         "шт", "штука", "штуки", "штук", "упаковка", "упаковки", "упаковок",
         "бутылка", "бутылки", "бутылок", "банка", "банки", "банок",
@@ -30,9 +36,10 @@ object VoiceCommandParser {
         text = text.removePrefix("добавь ").trim()
 
         var price: Double? = null
-        val priceMatch = Regex("(?:,?\\s*)(?:за\\s+)?([0-9]+(?:[,.][0-9]{1,2})?)\\s*(?:рублей|рубля|рубль|руб|р)\\s*$").find(text)
+        val priceMatch = Regex("(?:,?\\s*)(?:за\\s+)?([0-9]+(?:[,.][0-9]{1,2})?|сто|двести|триста|четыреста|пятьсот|шестьсот|семьсот|восемьсот|девятьсот|тысяча|тысячу|тысячи)\\s*(?:рублей|рубля|рубль|руб|р)\\s*$").find(text)
         if (priceMatch != null) {
-            price = priceMatch.groupValues[1].replace(',', '.').toDoubleOrNull()
+            val priceToken = priceMatch.groupValues[1]
+            price = spokenPrices[priceToken] ?: priceToken.replace(',', '.').toDoubleOrNull()
             if (price == null || price < 0.0) return null
             text = text.substring(0, priceMatch.range.first).trim().trimEnd(',', ' ')
         }
