@@ -13,7 +13,7 @@ data class ParsedAddCommand(
 
 object VoiceCommandParser {
     private val numberWords = mapOf(
-        "один" to 1.0, "одна" to 1.0, "одно" to 1.0,
+        "один" to 1.0, "одна" to 1.0, "одно" to 1.0, "одну" to 1.0,
         "два" to 2.0, "две" to 2.0, "три" to 3.0,
         "четыре" to 4.0, "пять" to 5.0, "шесть" to 6.0,
         "семь" to 7.0, "восемь" to 8.0, "девять" to 9.0,
@@ -26,9 +26,9 @@ object VoiceCommandParser {
         "тысяча" to 1000.0, "тысячу" to 1000.0, "тысячи" to 2000.0
     )
     private val units = setOf(
-        "шт", "штука", "штуки", "штук", "упаковка", "упаковки", "упаковок",
-        "бутылка", "бутылки", "бутылок", "банка", "банки", "банок",
-        "пачка", "пачки", "пачек", "кг", "килограмм", "килограмма",
+        "шт", "штука", "штуки", "штук", "штуку", "упаковка", "упаковки", "упаковок", "упаковку",
+        "бутылка", "бутылки", "бутылок", "бутылку", "банка", "банки", "банок", "банку",
+        "пачка", "пачки", "пачек", "пачку", "кг", "килограмм", "килограмма",
         "г", "грамм", "л", "литр", "литра", "мл"
     )
 
@@ -100,7 +100,7 @@ object VoiceCommandParser {
     private fun zoneFor(value: String): String? = zones[value]
 
     private fun parseQuantityAndItem(value: String): ParsedAddCommand? {
-        val quantityMatch = Regex("^(\\d+(?:[,.]\\d+)?|один|одна|одно|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять)\\s+(.+)$").matchEntire(value.trim())
+        val quantityMatch = Regex("^(\\d+(?:[,.]\\d+)?|один|одна|одно|одну|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять)\\s+(.+)$").matchEntire(value.trim())
         val quantity = if (quantityMatch == null) 1.0 else {
             val token = quantityMatch.groupValues[1]
             if (token in numberWords) numberWords.getValue(token)
@@ -110,7 +110,8 @@ object VoiceCommandParser {
         val normalizedPhrase = phrase.trim().let { mapOf("молока" to "молоко", "воды" to "вода", "гречки" to "гречка", "батареек" to "батарейки", "таблеток" to "таблетки", "хлеба" to "хлеб", "яиц" to "яйца").getOrDefault(it, it) }
         val words = normalizedPhrase.split(Regex("\\s+"))
         val unitIndex = words.indexOfFirst { it in units }
-        val unit = if (unitIndex >= 0) words[unitIndex] else "шт."
+        val rawUnit = if (unitIndex >= 0) words[unitIndex] else "шт."
+        val unit = mapOf("штуку" to "шт.", "упаковку" to "упаковка", "бутылку" to "бутылка", "банку" to "банка", "пачку" to "пачка").getOrDefault(rawUnit, rawUnit)
         val name = if (unitIndex >= 0) {
             (words.take(unitIndex) + words.drop(unitIndex + 1)).joinToString(" ")
         } else normalizedPhrase
