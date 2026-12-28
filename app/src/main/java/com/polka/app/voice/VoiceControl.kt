@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mic
@@ -172,7 +174,7 @@ fun VoiceControl(dao: InventoryDao) {
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFF9FAF4)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         when (command.action) {
                             "SHOPPING" -> "В список покупок: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}"
@@ -180,7 +182,7 @@ fun VoiceControl(dao: InventoryDao) {
                             "TRANSFER" -> "Перенести: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit} в ${command.destinationZone}"
                             else -> "Добавить: ${command.itemName} · ${formatVoiceQuantity(command.quantity)} ${command.unit}"
                         },
-                        color = VoiceInk, fontWeight = FontWeight.Bold, fontSize = 18.sp
+                        color = VoiceInk, fontWeight = FontWeight.Bold, fontSize = 15.sp
                     )
                     if (command.action == "ADD") {
                         Row(
@@ -188,26 +190,30 @@ fun VoiceControl(dao: InventoryDao) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Добавить цену", color = VoiceInk, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text("Добавить цену", color = VoiceInk, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             Switch(checked = includePrice, onCheckedChange = { includePrice = it })
                         }
                         if (includePrice) {
                             OutlinedTextField(
                                 value = priceText,
                                 onValueChange = { value -> priceText = value.filter { it.isDigit() || it == '.' || it == ',' } },
-                                label = { Text("Сумма покупки, ₽") },
+                                label = { Text("Сумма покупки, ₽", fontSize = 12.sp) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp)
                             )
 
-                            Text("Можно произнести цену в команде или вписать её здесь.", color = VoiceMuted, fontSize = 12.sp)
                         }
                     }
                         Button(
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = selectedZone != null && (!includePrice || (priceText.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0),
+                            enabled = true,
                             onClick = {
                                 scope.launch {
+                                    if (command.action == "ADD" && includePrice && (priceText.replace(',', '.').toDoubleOrNull() ?: 0.0) <= 0.0) {
+                                        status = "Укажи сумму покупки в рублях."
+                                        return@launch
+                                    }
                                     if (command.action == "SHOPPING") {
                                         dao.insertShoppingItem(ShoppingListItem(
                                             name = command.itemName, quantity = command.quantity, unit = command.unit
@@ -216,7 +222,7 @@ fun VoiceControl(dao: InventoryDao) {
                                         pendingCommand = null
                                         return@launch
                                     }
-                                    val zone = selectedZone ?: return@launch
+                                    val zone = selectedZone ?: run { status = "Сначала выбери раздел хранения."; return@launch }
                                     when (command.action) {
                                         "CONSUME" -> {
                                             val existing = dao.findMatching(command.itemName, zone, command.unit)
@@ -323,7 +329,7 @@ fun VoiceControl(dao: InventoryDao) {
                                     pendingCommand = null
                                 }
                             }
-                        ) { Text("Внести", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                        ) { Text("Внести", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                     if (selectedZone == null) {
                         Text("Выбери место хранения:", color = VoiceInk, fontSize = 15.sp)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -340,7 +346,7 @@ fun VoiceControl(dao: InventoryDao) {
                     } else if (command.action != "SHOPPING") {
                         Text("Место: $selectedZone", color = VoiceMuted, fontSize = 14.sp)
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
 
                         OutlinedButton(
                             onClick = {
@@ -348,7 +354,7 @@ fun VoiceControl(dao: InventoryDao) {
                                 status = "Отменено. Ничего не добавлено."
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Отмена", fontSize = 15.sp) }
+                        ) { Text("Отмена", fontSize = 12.sp) }
                     }
                 }
                 }
