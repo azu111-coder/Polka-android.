@@ -5,7 +5,10 @@ data class ParsedAddCommand(
     val quantity: Double,
     val unit: String,
     val zone: String?,
-    val totalPrice: Double? = null
+    val totalPrice: Double? = null,
+    val action: String = "ADD",
+    val sourceZone: String? = null,
+    val destinationZone: String? = null
 )
 
 object VoiceCommandParser {
@@ -29,48 +32,82 @@ object VoiceCommandParser {
         "г", "грамм", "л", "литр", "литра", "мл"
     )
 
+    private val zones = mapOf(
+        "холодильник" to "Холодильник", "холодильнике" to "Холодильник",
+        "аптечку" to "Аптечка", "аптечка" to "Аптечка", "аптечке" to "Аптечка",
+        "ванную" to "Ванная", "ванная" to "Ванная", "ванной" to "Ванная",
+        "гараж" to "Гараж", "гараже" to "Гараж"
+    )
+
     fun parseAddCommand(recognizedText: String): ParsedAddCommand? {
-        var text = recognizedText.lowercase().replace("ё", "е")
-            .replace(Regex("[.!?]"), " ").trim()
+        var text = normalize(recognizedText)
+        if (text.startsWith("полка ")) text = text.removePrefix("полка ").trim()
+
+        val transfer = Regex("^(?:перенеси|перемести)\\s+(.+?)\\s+из\\s+(холодильника|аптечки|ванной|гаража|гараже)\\s+в\\s+(холодильник|аптечку|ванную|гараж)$").matchEntire(text)
+        if (transfer != null) {
+            val parsed = parseQuantityAndItem(transfer.groupValues[1]) ?: return null
+            val from = zoneFor(transfer.groupValues[2]) ?: return null
+            val to = zoneFor(transfer.groupValues[3]) ?: return null
+            return parsed.copy(zone = from, action = "TRANSFER", sourceZone = from, destinationZone = to)
+        }
+
+        val consumePrefix = listOf("использовал ", "использовала ", "израсходовал ", "израсходовала ", "спиши ", "убери ")
+            .firstOrNull { text.startsWith(it) }
+        if (consumePrefix != null) {
+            var rest = text.removePrefix(consumePrefix).trim()
+            val zoneMatch = Regex("\\s+в\\s+(холодильнике|аптечке|ванной|гараже)$").find(rest)
+            val zone = zoneMatch?.groupValues?.get(1)?.let { zoneFor(it) }
+            if (zoneMatch != null) rest = rest.substring(0, zoneMatch.range.first).trim()
+            val parsed = parseQuantityAndItem(rest) ?: return null
+            return parsed.copy(zone = zone, action = "CONSUME", sourceZone = zone)
+        }
+
+        if (text.startsWith("сколько ") && text.endsWith(" осталось")) {
+            val phrase = text.removePrefix("сколько ").removeSuffix(" осталось").trim()
+            val parsed = parseQuantityAndItem(phrase) ?: ParsedAddCommand(phrase, 1.0, "шт.", null)
+            return parsed.copy(action = "QUERY")
+        }
+
         if (!text.startsWith("добавь ")) return null
         text = text.removePrefix("добавь ").trim()
 
         var price: Double? = null
         val priceMatch = Regex("(?:,?\\s*)(?:за\\s+)?([0-9]+(?:[,.][0-9]{1,2})?|сто|двести|триста|четыреста|пятьсот|шестьсот|семьсот|восемьсот|девятьсот|тысяча|тысячу|тысячи)\\s*(?:рублей|рубля|рубль|руб|р)\\s*$").find(text)
         if (priceMatch != null) {
-            val priceToken = priceMatch.groupValues[1]
-            price = spokenPrices[priceToken] ?: priceToken.replace(',', '.').toDoubleOrNull()
+            val token = priceMatch.groupValues[1]
+            price = spokenPrices[token] ?: token.replace(',', '.').toDoubleOrNull()
             if (price == null || price < 0.0) return null
             text = text.substring(0, priceMatch.range.first).trim().trimEnd(',', ' ')
         }
 
         val zoneMatch = Regex("\\s+в\\s+(холодильник|аптечку|ванную|гараж)$").find(text)
-        val zone = zoneMatch?.groupValues?.get(1)?.let {
-            when (it) {
-                "холодильник" -> "Холодильник"
-                "аптечку" -> "Аптечка"
-                "ванную" -> "Ванная"
-                "гараж" -> "Гараж"
-                else -> null
-            }
-        }
+        val zone = zoneMatch?.groupValues?.get(1)?.let { zoneFor(it) }
         if (zoneMatch != null) text = text.substring(0, zoneMatch.range.first).trim()
 
-        val quantityMatch = Regex("^(\\d+(?:[,.]\\d+)?|один|одна|одно|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять)\\s+(.+)$").matchEntire(text)
+        val parsed = parseQuantityAndItem(text) ?: return null
+        return parsed.copy(zone = zone, totalPrice = price, action = "ADD")
+    }
+
+    private fun normalize(value: String): String =
+        value.lowercase().replace("ё", "е").replace(Regex("[.!?]"), " ").trim()
+
+    private fun zoneFor(value: String): String? = zones[value]
+
+    private fun parseQuantityAndItem(value: String): ParsedAddCommand? {
+        val quantityMatch = Regex("^(\\d+(?:[,.]\\d+)?|один|одна|одно|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять)\\s+(.+)$").matchEntire(value.trim())
         val quantity = if (quantityMatch == null) 1.0 else {
             val token = quantityMatch.groupValues[1]
             if (token in numberWords) numberWords.getValue(token)
             else token.replace(',', '.').toDoubleOrNull() ?: return null
         }
-        val productPhrase = quantityMatch?.groupValues?.get(2) ?: text
-        val words = productPhrase.split(Regex("\\s+"))
+        val phrase = quantityMatch?.groupValues?.get(2) ?: value.trim()
+        val words = phrase.split(Regex("\\s+"))
         val unitIndex = words.indexOfFirst { it in units }
         val unit = if (unitIndex >= 0) words[unitIndex] else "шт."
         val name = if (unitIndex >= 0) {
             (words.take(unitIndex) + words.drop(unitIndex + 1)).joinToString(" ")
-        } else productPhrase
-
+        } else phrase
         if (name.isBlank() || quantity <= 0.0) return null
-        return ParsedAddCommand(name.trim(), quantity, unit, zone, price)
+        return ParsedAddCommand(name.trim(), quantity, unit, null)
     }
 }
