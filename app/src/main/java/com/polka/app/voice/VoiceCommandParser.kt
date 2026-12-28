@@ -64,7 +64,8 @@ object VoiceCommandParser {
 
         if (text.startsWith("сколько ") && text.endsWith(" осталось")) {
             val phrase = text.removePrefix("сколько ").removeSuffix(" осталось").trim()
-            val parsed = parseQuantityAndItem(phrase) ?: ParsedAddCommand(phrase, 1.0, "шт.", null)
+            val parsed = parseQuantityAndItem(phrase)
+                ?: ParsedAddCommand(normalizeItemName(phrase), 1.0, "шт.", null)
             return parsed.copy(action = "QUERY")
         }
 
@@ -107,15 +108,71 @@ object VoiceCommandParser {
             else token.replace(',', '.').toDoubleOrNull() ?: return null
         }
         val phrase = quantityMatch?.groupValues?.get(2) ?: value.trim()
-        val normalizedPhrase = phrase.trim().let { mapOf("молока" to "молоко", "воды" to "вода", "гречки" to "гречка", "батареек" to "батарейки", "таблеток" to "таблетки", "хлеба" to "хлеб", "яиц" to "яйца").getOrDefault(it, it) }
-        val words = normalizedPhrase.split(Regex("\\s+"))
+        val words = phrase.trim().split(Regex("\\s+"))
         val unitIndex = words.indexOfFirst { it in units }
         val rawUnit = if (unitIndex >= 0) words[unitIndex] else "шт."
         val unit = mapOf("штуку" to "шт.", "упаковку" to "упаковка", "бутылку" to "бутылка", "банку" to "банка", "пачку" to "пачка").getOrDefault(rawUnit, rawUnit)
-        val name = if (unitIndex >= 0) {
+        val rawName = if (unitIndex >= 0) {
             (words.take(unitIndex) + words.drop(unitIndex + 1)).joinToString(" ")
-        } else normalizedPhrase
+        } else phrase.trim()
+        val name = normalizeItemName(rawName)
         if (name.isBlank() || quantity <= 0.0) return null
-        return ParsedAddCommand(name.trim(), quantity, unit, null)
+        return ParsedAddCommand(name, quantity, unit, null)
+    }
+
+    /**
+     * Converts common Russian inflections, colloquial names and likely speech-recognition
+     * typos to one stable inventory name. Fuzzy matching is deliberately limited to
+     * a small, explicit vocabulary and one edit away to avoid merging unrelated goods.
+     */
+    internal fun normalizeItemName(value: String): String {
+        val aliases = mapOf(
+            "молока" to "молоко", "молоки" to "молоко", "молокоф" to "молоко",
+            "молочко" to "молоко", "молочко" to "молоко",
+            "воды" to "вода", "водичка" to "вода",
+            "гречки" to "гречка", "гречу" to "гречка",
+            "батареек" to "батарейки", "батарейка" to "батарейки",
+            "таблеток" to "таблетки", "таблетка" to "таблетки",
+            "хлеба" to "хлеб", "хлебушек" to "хлеб", "хлебушка" to "хлеб",
+            "картошка" to "картофель", "картошки" to "картофель",
+            "картошку" to "картофель", "картофан" to "картофель",
+            "картофеля" to "картофель", "картофелю" to "картофель",
+            "яиц" to "яйца", "яйцо" to "яйца",
+            "масла" to "масло", "сахара" to "сахар",
+            "сыра" to "сыр", "соли" to "соль"
+        )
+        val canonicalWords = setOf("молоко", "вода", "гречка", "батарейки", "таблетки", "хлеб",
+            "картофель", "яйца", "масло", "сахар", "сыр", "соль")
+        return value.trim().lowercase().replace("ё", "е")
+            .split(Regex("\\s+"))
+            .joinToString(" ") { word ->
+                aliases[word] ?: run {
+                    if (word.length >= 5) {
+                        val matches = canonicalWords.filter { levenshteinAtMostOne(word, it) }
+                        if (matches.size == 1) matches.first() else word
+                    } else word
+                }
+            }
+    }
+
+    private fun levenshteinAtMostOne(a: String, b: String): Boolean {
+        if (kotlin.math.abs(a.length - b.length) > 1) return false
+        var i = 0
+        var j = 0
+        var edits = 0
+        while (i < a.length && j < b.length) {
+            if (a[i] == b[j]) {
+                i++
+                j++
+            } else {
+                edits++
+                if (edits > 1) return false
+                if (a.length > b.length) i++
+                else if (b.length > a.length) j++
+                else { i++; j++ }
+            }
+        }
+        if (i < a.length || j < b.length) edits++
+        return edits <= 1
     }
 }
