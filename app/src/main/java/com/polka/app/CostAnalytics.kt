@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -73,8 +71,8 @@ fun CostAnalyticsDialog(dao: InventoryDao, onDismiss: () -> Unit) {
                 if (purchases.isEmpty()) {
                     Text("Пока нет покупок с указанной ценой.", fontSize = 12.sp, color = Color(0xFF777D73))
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        items(purchases.take(30), key = { it.id }) { purchase ->
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        purchases.take(8).forEach { purchase ->
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(purchase.itemName, fontWeight = FontWeight.Medium, fontSize = 13.sp)
