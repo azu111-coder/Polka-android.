@@ -305,7 +305,7 @@ private fun PolkaHome(dao: InventoryDao) {
             onDismiss = { showAddDialog = false },
             onSave = { name, quantity, unit, expiresAt, note ->
                 scope.launch {
-                    dao.insert(
+                    val newId = dao.insert(
                         InventoryItem(
                             name = name,
                             quantity = quantity,
@@ -315,6 +315,10 @@ private fun PolkaHome(dao: InventoryDao) {
                             note = note
                         )
                     )
+                    dao.insertMovement(StockMovement(
+                        itemId = newId, itemName = name, type = "ADD", quantity = quantity,
+                        unit = unit, fromZone = null, toZone = selectedZone!!
+                    ))
                     showAddDialog = false
                 }
             }
@@ -376,7 +380,14 @@ private fun PolkaHome(dao: InventoryDao) {
             text = { Text("«${item.name}» будет удалён из зоны «${item.zone}».") },
             confirmButton = {
                 TextButton(onClick = {
-                    scope.launch { dao.delete(item) }
+                    scope.launch {
+                        dao.insertMovement(StockMovement(
+                            itemId = item.id, itemName = item.name, type = "REMOVE",
+                            quantity = item.quantity, unit = item.unit,
+                            fromZone = item.zone, toZone = null
+                        ))
+                        dao.delete(item)
+                    }
                     pendingDelete = null
                 }) { Text("Удалить", color = Danger) }
             },
