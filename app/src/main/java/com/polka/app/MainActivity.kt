@@ -371,8 +371,11 @@ private fun PolkaHome(dao: InventoryDao) {
                             target.unitCost == null -> item.unitCost
                             else -> ((target.quantity * target.unitCost) + (item.quantity * item.unitCost)) / (target.quantity + item.quantity)
                         }
-                        dao.updateQuantity(target.id, target.quantity + item.quantity)
-                        dao.update(target.copy(unitCost = mergedCost, updatedAt = System.currentTimeMillis()))
+                        dao.update(target.copy(
+                            quantity = target.quantity + item.quantity,
+                            unitCost = mergedCost,
+                            updatedAt = System.currentTimeMillis()
+                        ))
                         dao.delete(item)
                     }
                     dao.insertMovement(
