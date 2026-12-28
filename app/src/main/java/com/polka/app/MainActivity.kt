@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.polka.app.data.InventoryDao
 import com.polka.app.data.InventoryItem
 import com.polka.app.data.PolkaDatabase
+import com.polka.app.voice.VoiceControl
 import kotlinx.coroutines.launch
 
 private val Paper = Color(0xFFF6F4EF)
@@ -143,23 +144,7 @@ private fun PolkaHome(dao: InventoryDao) {
                         }
                     }
                 }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Accent)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 17.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Icon(Icons.Rounded.Mic, contentDescription = "Голос", tint = Color.White)
-                        Column {
-                            Text("Голосовое управление", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                            Text("Скоро можно будет добавлять запасы голосом", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
-                        }
-                    }
-                }
+                VoiceControl(dao)
             } else {
                 Text(selectedZone!!, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(8.dp))
