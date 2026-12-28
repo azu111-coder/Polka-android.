@@ -202,6 +202,7 @@ fun VoiceControl(dao: InventoryDao) {
 
                             Text("Можно произнести цену в команде или вписать её здесь.", color = VoiceMuted, fontSize = 12.sp)
                         }
+                    }
                         Button(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = selectedZone != null && (!includePrice || (priceText.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0),
@@ -323,7 +324,6 @@ fun VoiceControl(dao: InventoryDao) {
                                 }
                             }
                         ) { Text("Внести", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
-                    }
                     if (selectedZone == null) {
                         Text("Выбери место хранения:", color = VoiceInk, fontSize = 15.sp)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
