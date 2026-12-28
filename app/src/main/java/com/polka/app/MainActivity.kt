@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -614,11 +619,11 @@ private fun ItemEditorDialog(
 
 @Composable
 private fun ZoneCard(zone: StorageZone, count: Int, onClick: () -> Unit) {
-    val glassTones = when (zone.title) {
-        "Холодильник" -> listOf(Color(0xFFF8FBF2), Color(0xFFDCE6D5))
-        "Аптечка" -> listOf(Color(0xFFF9F8EF), Color(0xFFE8E6D5))
-        "Ванная" -> listOf(Color(0xFFF5FAF3), Color(0xFFDDE8DF))
-        else -> listOf(Color(0xFFF8F7EF), Color(0xFFE6E2D2))
+    val tones = when (zone.title) {
+        "Холодильник" -> listOf(Color(0xFFF8F5EA), Color(0xFFE7EBDD))
+        "Аптечка" -> listOf(Color(0xFFF7F7EE), Color(0xFFE5EBDD))
+        "Ванная" -> listOf(Color(0xFFF2F7F1), Color(0xFFDCE9E1))
+        else -> listOf(Color(0xFFF5F1E8), Color(0xFFE5DED0))
     }
     Card(
         modifier = Modifier.fillMaxWidth().height(184.dp).clickable(onClick = onClick),
@@ -626,32 +631,85 @@ private fun ZoneCard(zone: StorageZone, count: Int, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Box(
+        Column(
             modifier = Modifier.fillMaxSize()
-                .background(Brush.linearGradient(glassTones), RoundedCornerShape(28.dp))
+                .background(Brush.linearGradient(tones), RoundedCornerShape(28.dp))
                 .border(1.2.dp, GlassLine, RoundedCornerShape(28.dp))
-                .padding(16.dp)
+                .padding(horizontal = 13.dp, vertical = 10.dp)
         ) {
-            Box(
-                modifier = Modifier.align(Alignment.TopEnd)
-                    .background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(30.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(30.dp))
-                    .padding(17.dp)
-            ) {
-                Icon(imageVector = zone.icon, contentDescription = null, tint = AccentDeep,
-                    modifier = Modifier.width(30.dp).height(30.dp))
+            Canvas(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                val w = size.width
+                val h = size.height
+                val cx = w / 2f
+                when (zone.title) {
+                    "Холодильник" -> {
+                        val left = cx - w * 0.19f
+                        val top = h * 0.05f
+                        val fridgeW = w * 0.38f
+                        val fridgeH = h * 0.88f
+                        drawRoundRect(Color(0xFFB64E43), Offset(left, top), Size(fridgeW, fridgeH), CornerRadius(22f))
+                        drawRoundRect(Color(0xFFD56A5A), Offset(left + 5f, top + 5f), Size(fridgeW - 10f, fridgeH - 10f), CornerRadius(18f))
+                        drawLine(Color(0xFF8F3934), Offset(cx, top + 5f), Offset(cx, top + fridgeH - 5f), 4f)
+                        drawLine(Color(0xFFFFE6D7), Offset(left + fridgeW * 0.83f, top + 28f), Offset(left + fridgeW * 0.83f, top + fridgeH * 0.39f), 5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawLine(Color(0xFFFFE6D7), Offset(left + fridgeW * 0.83f, top + fridgeH * 0.57f), Offset(left + fridgeW * 0.83f, top + fridgeH * 0.82f), 5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawRoundRect(Color(0xFFFFF8E8), Offset(left + fridgeW * 0.12f, top + fridgeH * 0.68f), Size(fridgeW * 0.22f, fridgeH * 0.12f), CornerRadius(5f))
+                        drawCircle(Color(0xFF9EB69B), 8f, Offset(left + fridgeW * 0.58f, top + fridgeH * 0.73f))
+                    }
+                    "Аптечка" -> {
+                        val boxW = w * 0.58f
+                        val boxH = h * 0.72f
+                        val left = cx - boxW / 2f
+                        val top = h * 0.16f
+                        drawRoundRect(Color(0xFFB8C8B2), Offset(left - 7f, top + 8f), Size(boxW + 14f, boxH + 10f), CornerRadius(24f))
+                        drawRoundRect(Color(0xFFFFFEF7), Offset(left, top), Size(boxW, boxH), CornerRadius(20f))
+                        drawRoundRect(Color(0xFFE8EBDD), Offset(left + 8f, top + 8f), Size(boxW - 16f, boxH - 16f), CornerRadius(15f))
+                        drawRoundRect(Color(0xFFB85E58), Offset(cx - 8f, top + boxH * 0.25f), Size(16f, boxH * 0.5f), CornerRadius(4f))
+                        drawRoundRect(Color(0xFFB85E58), Offset(cx - boxW * 0.22f, top + boxH * 0.43f), Size(boxW * 0.44f, 16f), CornerRadius(4f))
+                        drawRoundRect(Color(0xFF9EB69B), Offset(left + boxW * 0.12f, top + boxH * 0.77f), Size(boxW * 0.22f, 9f), CornerRadius(8f))
+                        drawRoundRect(Color(0xFFE7C98E), Offset(left + boxW * 0.42f, top + boxH * 0.77f), Size(boxW * 0.28f, 9f), CornerRadius(8f))
+                    }
+                    "Ванная" -> {
+                        val mirrorW = w * 0.46f
+                        val mirrorH = h * 0.57f
+                        drawRoundRect(Color(0xFFB8D0C6), Offset(cx - mirrorW / 2f, h * 0.05f), Size(mirrorW, mirrorH), CornerRadius(22f))
+                        drawRoundRect(Color(0xFFEAF4EF), Offset(cx - mirrorW / 2f + 6f, h * 0.05f + 6f), Size(mirrorW - 12f, mirrorH - 12f), CornerRadius(18f))
+                        drawRoundRect(Color(0xFFB7A58D), Offset(cx - w * 0.32f, h * 0.66f), Size(w * 0.64f, h * 0.22f), CornerRadius(12f))
+                        drawRoundRect(Color(0xFFF8F7EF), Offset(cx - w * 0.25f, h * 0.59f), Size(w * 0.5f, h * 0.13f), CornerRadius(18f))
+                        drawRoundRect(Color(0xFF7FA99A), Offset(cx - w * 0.24f, h * 0.37f), Size(w * 0.12f, h * 0.24f), CornerRadius(7f))
+                        drawRoundRect(Color(0xFFD7B98D), Offset(cx + w * 0.10f, h * 0.43f), Size(w * 0.13f, h * 0.18f), CornerRadius(7f))
+                        drawRoundRect(Color(0xFF9FB9AF), Offset(cx + w * 0.27f, h * 0.48f), Size(w * 0.09f, h * 0.13f), CornerRadius(6f))
+                    }
+                    else -> {
+                        val doorW = w * 0.66f
+                        val doorH = h * 0.70f
+                        val left = cx - doorW / 2f
+                        val top = h * 0.12f
+                        drawRoundRect(Color(0xFF59645D), Offset(left - 9f, top - 4f), Size(doorW + 18f, doorH + 15f), CornerRadius(12f))
+                        drawRoundRect(Color(0xFFB8B8A7), Offset(left, top), Size(doorW, doorH), CornerRadius(8f))
+                        for (i in 1..4) {
+                            val y = top + doorH * i / 5f
+                            drawLine(Color(0xFF737E75), Offset(left + 7f, y), Offset(left + doorW - 7f, y), 4f)
+                        }
+                        drawRoundRect(Color(0xFF8B765B), Offset(left - 20f, top + doorH * 0.52f), Size(15f, doorH * 0.43f), CornerRadius(4f))
+                        drawRoundRect(Color(0xFF8B765B), Offset(left + doorW + 5f, top + doorH * 0.52f), Size(15f, doorH * 0.43f), CornerRadius(4f))
+                        drawCircle(Color(0xFFE0C99F), 7f, Offset(left + doorW * 0.82f, top + doorH * 0.84f))
+                    }
+                }
             }
-            Column(modifier = Modifier.align(Alignment.BottomStart)) {
-                Text(zone.title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(zone.subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
-                Spacer(modifier = Modifier.height(7.dp))
-                Text("$count позиций", color = AccentDeep, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(zone.title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(zone.subtitle, color = Muted, fontSize = 10.sp, maxLines = 1)
+                }
+                Text("$count", color = AccentDeep, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
 }
-
 
 @Composable
 private fun ZoneScene(zoneName: String, itemCount: Int) {
