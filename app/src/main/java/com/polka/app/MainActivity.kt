@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -66,13 +68,15 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val Paper = Color(0xFFF6F4EF)
-private val Ink = Color(0xFF252923)
-private val Muted = Color(0xFF777D73)
-private val Tile = Color(0xFFFFFFFF)
-private val Accent = Color(0xFF66765D)
-private val Warning = Color(0xFFB36B36)
-private val Danger = Color(0xFFB34B43)
+private val Paper = Color(0xFFEEF0E5)
+private val Ink = Color(0xFF343B30)
+private val Muted = Color(0xFF7C8375)
+private val Tile = Color(0xFFF9FAF4)
+private val Accent = Color(0xFF788568)
+private val AccentDeep = Color(0xFF59664D)
+private val GlassLine = Color(0xFFFFFFFF).copy(alpha = 0.82f)
+private val Warning = Color(0xFFB7834F)
+private val Danger = Color(0xFFB56D62)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,7 +89,9 @@ class MainActivity : ComponentActivity() {
                     onPrimary = Color.White,
                     background = Paper,
                     surface = Tile,
-                    onSurface = Ink
+                    onSurface = Ink,
+                    secondary = AccentDeep,
+                    surfaceVariant = Color(0xFFE5E9DA)
                 )
             ) {
                 PolkaHome(dao)
@@ -130,8 +136,8 @@ private fun PolkaHome(dao: InventoryDao) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text("ПОЛКА", color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                    Text("Всё по местам. Всё под контролем.", color = Muted, fontSize = 14.sp)
+                    Text("полка", color = Ink, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
+                    Text("ДОМ · ЗАПАСЫ · ПОРЯДОК", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
                 }
                 if (selectedZone != null) {
                     Text(
@@ -142,18 +148,19 @@ private fun PolkaHome(dao: InventoryDao) {
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             if (selectedZone == null) {
-                Text("Мои запасы", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text("Ваше пространство", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 val soonCount = allItems.count { it.expiresAt != null && isWithinDays(it.expiresAt, 7) && !isExpired(it.expiresAt) }
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { showExpiryList = true },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Tile)
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE1E7D5)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
@@ -603,24 +610,39 @@ private fun ItemEditorDialog(
 
 @Composable
 private fun ZoneCard(zone: StorageZone, count: Int, onClick: () -> Unit) {
+    val glassTones = when (zone.title) {
+        "Холодильник" -> listOf(Color(0xFFF8FBF2), Color(0xFFDCE6D5))
+        "Аптечка" -> listOf(Color(0xFFF9F8EF), Color(0xFFE8E6D5))
+        "Ванная" -> listOf(Color(0xFFF5FAF3), Color(0xFFDDE8DF))
+        else -> listOf(Color(0xFFF8F7EF), Color(0xFFE6E2D2))
+    }
     Card(
-        modifier = Modifier.fillMaxWidth().height(174.dp).clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Tile),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        modifier = Modifier.fillMaxWidth().height(184.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .background(Brush.linearGradient(glassTones), RoundedCornerShape(28.dp))
+                .border(1.2.dp, GlassLine, RoundedCornerShape(28.dp))
+                .padding(16.dp)
         ) {
-            Box(modifier = Modifier.background(Paper, RoundedCornerShape(14.dp)).padding(11.dp)) {
-                Icon(imageVector = zone.icon, contentDescription = null, tint = Accent)
+            Box(
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .background(Color.White.copy(alpha = 0.22f), RoundedCornerShape(30.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(30.dp))
+                    .padding(17.dp)
+            ) {
+                Icon(imageVector = zone.icon, contentDescription = null, tint = AccentDeep,
+                    modifier = Modifier.width(30.dp).height(30.dp))
             }
-            Column {
-                Text(zone.title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Column(modifier = Modifier.align(Alignment.BottomStart)) {
+                Text(zone.title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(zone.subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
-                Text("$count позиций", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(7.dp))
+                Text("$count позиций", color = AccentDeep, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
