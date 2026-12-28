@@ -1,5 +1,6 @@
 package com.polka.app
 
+import android.app.DatePickerDialog
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Kitchen
 import androidx.compose.material.icons.rounded.MedicalServices
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -32,6 +32,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,21 +49,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
 import com.polka.app.data.InventoryDao
 import com.polka.app.data.InventoryItem
 import com.polka.app.data.PolkaDatabase
 import com.polka.app.voice.VoiceControl
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 private val Paper = Color(0xFFF6F4EF)
 private val Ink = Color(0xFF252923)
 private val Muted = Color(0xFF777D73)
 private val Tile = Color(0xFFFFFFFF)
 private val Accent = Color(0xFF66765D)
+private val Warning = Color(0xFFB36B36)
+private val Danger = Color(0xFFB34B43)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,12 +109,12 @@ private fun PolkaHome(dao: InventoryDao) {
     val allItems by dao.observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<InventoryItem?>(null) }
+    var pendingDelete by remember { mutableStateOf<InventoryItem?>(null) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Paper) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 24.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -118,12 +125,14 @@ private fun PolkaHome(dao: InventoryDao) {
                     Text("ПОЛКА", color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                     Text("Всё по местам. Всё под контролем.", color = Muted, fontSize = 14.sp)
                 }
-                Text(
-                    text = if (selectedZone == null) " " else "← Назад",
-                    color = Accent,
-                    modifier = Modifier.clickable { selectedZone = null }.padding(8.dp),
-                    fontWeight = FontWeight.SemiBold
-                )
+                if (selectedZone != null) {
+                    Text(
+                        "← Назад",
+                        color = Accent,
+                        modifier = Modifier.clickable { selectedZone = null }.padding(8.dp),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(24.dp))
 
@@ -146,88 +155,291 @@ private fun PolkaHome(dao: InventoryDao) {
                 }
                 VoiceControl(dao)
             } else {
-                Text(selectedZone!!, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(8.dp))
                 val zoneItems = allItems.filter { it.zone == selectedZone }
-                if (zoneItems.isEmpty()) {
-                    Text("Пока здесь пусто. Добавим первый предмет?", color = Muted, fontSize = 14.sp)
+                val expiringSoon = zoneItems.count { it.expiresAt != null && isWithinDays(it.expiresAt, 7) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(selectedZone!!, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${zoneItems.size} позиций" + if (expiringSoon > 0) " · скоро истекает: $expiringSoon" else "",
+                            color = Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+                    TextButton(onClick = { showAddDialog = true }) { Text("+ Добавить") }
                 }
-                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(zoneItems, key = { it.id }) { item ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Tile),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(item.name, color = Ink, fontWeight = FontWeight.SemiBold)
-                                    Text("${item.quantity} ${item.unit}", color = Muted, fontSize = 13.sp)
-                                    if (item.note.isNotBlank()) Text(item.note, color = Muted, fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(12.dp))
+                if (zoneItems.isEmpty()) {
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("Здесь пока пусто", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Добавь первый предмет вручную или голосом.", color = Muted, fontSize = 13.sp)
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OutlinedButton(onClick = { showAddDialog = true }) { Text("Добавить предмет") }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp)
+                    ) {
+                        items(zoneItems, key = { it.id }) { item ->
+                            InventoryItemCard(
+                                item = item,
+                                onEdit = { editingItem = item },
+                                onDelete = { pendingDelete = item },
+                                onQuantityChange = { newQuantity ->
+                                    scope.launch {
+                                        dao.updateQuantity(item.id, newQuantity.coerceAtLeast(0.0))
+                                    }
                                 }
-                                TextButton(onClick = { scope.launch { dao.delete(item) } }) {
-                                    Text("Удалить", color = Accent)
-                                }
-                            }
+                            )
                         }
                     }
-                }
-                Button(
-                    onClick = { showAddDialog = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Добавить предмет")
+                    Button(
+                        onClick = { showAddDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Добавить предмет")
+                    }
                 }
             }
         }
     }
 
     if (showAddDialog && selectedZone != null) {
-        AddItemDialog(
+        ItemEditorDialog(
             zone = selectedZone!!,
+            item = null,
             onDismiss = { showAddDialog = false },
-            onSave = { name, quantity, unit ->
+            onSave = { name, quantity, unit, expiresAt, note ->
                 scope.launch {
-                    dao.insert(InventoryItem(name = name, quantity = quantity, unit = unit, zone = selectedZone!!))
+                    dao.insert(
+                        InventoryItem(
+                            name = name,
+                            quantity = quantity,
+                            unit = unit,
+                            zone = selectedZone!!,
+                            expiresAt = expiresAt,
+                            note = note
+                        )
+                    )
                     showAddDialog = false
                 }
+            }
+        )
+    }
+
+    editingItem?.let { item ->
+        ItemEditorDialog(
+            zone = item.zone,
+            item = item,
+            onDismiss = { editingItem = null },
+            onSave = { name, quantity, unit, expiresAt, note ->
+                scope.launch {
+                    dao.update(
+                        item.copy(
+                            name = name,
+                            quantity = quantity,
+                            unit = unit,
+                            expiresAt = expiresAt,
+                            note = note,
+                            updatedAt = System.currentTimeMillis()
+                        )
+                    )
+                    editingItem = null
+                }
+            }
+        )
+    }
+
+    pendingDelete?.let { item ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Удалить предмет?") },
+            text = { Text("«${item.name}» будет удалён из зоны «${item.zone}».") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch { dao.delete(item) }
+                    pendingDelete = null
+                }) { Text("Удалить", color = Danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Отмена") }
             }
         )
     }
 }
 
 @Composable
-private fun AddItemDialog(
-    zone: String,
-    onDismiss: () -> Unit,
-    onSave: (String, Double, String) -> Unit
+private fun InventoryItemCard(
+    item: InventoryItem,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onQuantityChange: (Double) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var quantity by remember { mutableStateOf("1") }
-    var unit by remember { mutableStateOf("шт.") }
+    val expiryLabel = item.expiresAt?.let { formatDate(it) }
+    val expired = item.expiresAt != null && isExpired(item.expiresAt)
+    val expiringSoon = item.expiresAt != null && isWithinDays(item.expiresAt, 7) && !expired
+
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit),
+        colors = CardDefaults.cardColors(containerColor = Tile),
+        shape = RoundedCornerShape(18.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(item.name, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    if (item.note.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(item.note, color = Muted, fontSize = 12.sp)
+                    }
+                }
+                TextButton(onClick = onDelete) { Text("Удалить", color = Danger, fontSize = 12.sp) }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        "${formatQuantity(item.quantity)} ${item.unit}",
+                        color = Ink,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    if (expiryLabel != null) {
+                        Text(
+                            when {
+                                expired -> "Срок истёк: $expiryLabel"
+                                expiringSoon -> "Скоро истекает: $expiryLabel"
+                                else -> "Годен до: $expiryLabel"
+                            },
+                            color = when {
+                                expired -> Danger
+                                expiringSoon -> Warning
+                                else -> Muted
+                            },
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = { onQuantityChange((item.quantity - 1.0).coerceAtLeast(0.0)) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                    ) { Text("−", fontSize = 18.sp) }
+                    Spacer(modifier = Modifier.padding(horizontal = 3.dp))
+                    OutlinedButton(
+                        onClick = { onQuantityChange(item.quantity + 1.0) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                    ) { Text("+", fontSize = 18.sp) }
+                }
+            }
+            Text("Нажми на карточку, чтобы изменить данные", color = Muted, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun ItemEditorDialog(
+    zone: String,
+    item: InventoryItem?,
+    onDismiss: () -> Unit,
+    onSave: (String, Double, String, Long?, String) -> Unit
+) {
+    val context = LocalContext.current
+    var name by remember(item?.id) { mutableStateOf(item?.name.orEmpty()) }
+    var quantity by remember(item?.id) { mutableStateOf(item?.quantity?.let { formatQuantity(it) } ?: "1") }
+    var unit by remember(item?.id) { mutableStateOf(item?.unit ?: "шт.") }
+    var note by remember(item?.id) { mutableStateOf(item?.note.orEmpty()) }
+    var expiresAt by remember(item?.id) { mutableStateOf(item?.expiresAt) }
+    val parsedQuantity = quantity.replace(',', '.').toDoubleOrNull()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Новый предмет") },
+        title = { Text(if (item == null) "Новый предмет" else "Изменить предмет") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Место: $zone", color = Muted, fontSize = 13.sp)
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Название") }, singleLine = true)
-                OutlinedTextField(value = quantity, onValueChange = { quantity = it }, label = { Text("Количество") }, singleLine = true)
-                OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Единица измерения") }, singleLine = true)
+                Text("Место хранения: $zone", color = Muted, fontSize = 12.sp)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Название") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = quantity,
+                    onValueChange = { quantity = it },
+                    label = { Text("Количество") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = unit,
+                    onValueChange = { unit = it },
+                    label = { Text("Единица измерения") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("Заметка (необязательно)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(
+                    onClick = {
+                        val initial = Calendar.getInstance().apply {
+                            timeInMillis = expiresAt ?: System.currentTimeMillis()
+                        }
+                        DatePickerDialog(
+                            context,
+                            { _, year, month, day ->
+                                expiresAt = Calendar.getInstance().apply {
+                                    set(year, month, day, 12, 0, 0)
+                                    set(Calendar.MILLISECOND, 0)
+                                }.timeInMillis
+                            },
+                            initial.get(Calendar.YEAR),
+                            initial.get(Calendar.MONTH),
+                            initial.get(Calendar.DAY_OF_MONTH)
+                        ).show()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(expiresAt?.let { "Годен до: ${formatDate(it)}" } ?: "Указать срок годности")
+                }
+                if (expiresAt != null) {
+                    TextButton(onClick = { expiresAt = null }) {
+                        Text("Убрать срок годности", color = Muted)
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank() && (quantity.toDoubleOrNull() ?: 0.0) > 0.0 && unit.isNotBlank(),
-                onClick = { onSave(name.trim(), quantity.toDoubleOrNull() ?: 1.0, unit.trim()) }
+                enabled = name.isNotBlank() && parsedQuantity != null && parsedQuantity > 0.0 && unit.isNotBlank(),
+                onClick = {
+                    onSave(name.trim(), parsedQuantity ?: 1.0, unit.trim(), expiresAt, note.trim())
+                }
             ) { Text("Сохранить") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Отмена") }
+        }
     )
 }
 
@@ -250,8 +462,34 @@ private fun ZoneCard(zone: StorageZone, count: Int, onClick: () -> Unit) {
                 Text(zone.title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(zone.subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
-                Text("$count предметов", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("$count позиций", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
+}
+
+private fun formatQuantity(value: Double): String =
+    if (value % 1.0 == 0.0) value.toLong().toString()
+    else String.format(Locale.getDefault(), "%.2f", value).trimEnd('0').trimEnd(',', '.')
+
+private fun formatDate(timestamp: Long): String =
+    SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(timestamp))
+
+private fun isExpired(timestamp: Long): Boolean {
+    val today = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    return timestamp < today
+}
+
+private fun isWithinDays(timestamp: Long, days: Int): Boolean {
+    val now = System.currentTimeMillis()
+    val limit = Calendar.getInstance().apply {
+        timeInMillis = now
+        add(Calendar.DAY_OF_YEAR, days)
+    }.timeInMillis
+    return timestamp >= now && timestamp <= limit
 }
