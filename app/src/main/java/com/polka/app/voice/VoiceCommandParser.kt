@@ -28,8 +28,9 @@ object VoiceCommandParser {
     private val units = setOf(
         "шт", "штука", "штуки", "штук", "штуку", "упаковка", "упаковки", "упаковок", "упаковку",
         "бутылка", "бутылки", "бутылок", "бутылку", "банка", "банки", "банок", "банку",
-        "пачка", "пачки", "пачек", "пачку", "кг", "килограмм", "килограмма",
-        "г", "грамм", "л", "литр", "литра", "мл"
+        "пачка", "пачки", "пачек", "пачку", "кг", "килограмм", "килограмма", "килограммов",
+        "г", "грамм", "грамма", "граммов", "л", "литр", "литра", "литров", "мл", "миллилитр", "миллилитра",
+        "десяток", "десятка", "десятков"
     )
 
     private val zones = mapOf(
@@ -111,51 +112,18 @@ object VoiceCommandParser {
         val words = phrase.trim().split(Regex("\\s+"))
         val unitIndex = words.indexOfFirst { it in units }
         val rawUnit = if (unitIndex >= 0) words[unitIndex] else "шт."
-        val unit = mapOf("штуку" to "шт.", "упаковку" to "упаковка", "бутылку" to "бутылка", "банку" to "банка", "пачку" to "пачка").getOrDefault(rawUnit, rawUnit)
-        val rawName = if (unitIndex >= 0) {
-            (words.take(unitIndex) + words.drop(unitIndex + 1)).joinToString(" ")
-        } else phrase.trim()
-        val name = normalizeItemName(rawName)
+        val unit = rawUnit
+        val rawName = if (unitIndex >= 0) words.drop(unitIndex + 1).joinToString(" ") else phrase.trim()
+        val name = rawName.trim()
         if (name.isBlank() || quantity <= 0.0) return null
         return ParsedAddCommand(name, quantity, unit, null)
     }
 
     /**
-     * Converts common Russian inflections, colloquial names and likely speech-recognition
-     * typos to one stable inventory name. Fuzzy matching is deliberately limited to
-     * a small, explicit vocabulary and one edit away to avoid merging unrelated goods.
+     * Keep the item wording exactly as recognized by Android speech recognition.
+     * Do not canonicalize inflections, colloquialisms or possible recognition variants.
      */
-    internal fun normalizeItemName(value: String): String {
-        val aliases = mapOf(
-            "молока" to "молоко", "молоки" to "молоко", "молокоф" to "молоко",
-            "молочко" to "молоко",
-            "воды" to "вода", "водичка" to "вода",
-            "гречки" to "гречка", "гречу" to "гречка",
-            "батареек" to "батарейки", "батарейка" to "батарейки",
-            "таблеток" to "таблетки", "таблетка" to "таблетки",
-            "хлеба" to "хлеб", "хлебушек" to "хлеб", "хлебушка" to "хлеб",
-            "картошка" to "картофель", "картошки" to "картофель",
-            "картошку" to "картофель", "картофан" to "картофель",
-            "картофана" to "картофель", "картофану" to "картофель",
-            "картофаном" to "картофель", "картофане" to "картофель",
-            "картофеля" to "картофель", "картофелю" to "картофель",
-            "яиц" to "яйца", "яйцо" to "яйца",
-            "масла" to "масло", "сахара" to "сахар",
-            "сыра" to "сыр", "соли" to "соль"
-        )
-        val canonicalWords = setOf("молоко", "вода", "гречка", "батарейки", "таблетки", "хлеб",
-            "картофель", "яйца", "масло", "сахар", "сыр", "соль")
-        return value.trim().lowercase().replace("ё", "е")
-            .split(Regex("\\s+"))
-            .joinToString(" ") { word ->
-                aliases[word] ?: run {
-                    if (word.length >= 5) {
-                        val matches = canonicalWords.filter { levenshteinAtMostOne(word, it) }
-                        if (matches.size == 1) matches.first() else word
-                    } else word
-                }
-            }
-    }
+    internal fun normalizeItemName(value: String): String = value.trim()
 
     private fun levenshteinAtMostOne(a: String, b: String): Boolean {
         if (kotlin.math.abs(a.length - b.length) > 1) return false
