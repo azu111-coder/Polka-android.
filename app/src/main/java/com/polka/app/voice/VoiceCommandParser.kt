@@ -78,18 +78,18 @@ object VoiceCommandParser {
         if (!text.startsWith("добавь ")) return null
         text = text.removePrefix("добавь ").trim()
 
+        val zoneMatch = Regex("\\s+в\\s+(холодильник|аптечку|ванную|гараж)$").find(text)
+        val zone = zoneMatch?.groupValues?.get(1)?.let { zoneFor(it) }
+        if (zoneMatch != null) text = text.substring(0, zoneMatch.range.first).trim()
+
         var price: Double? = null
-        val priceMatch = Regex("(?:,?\\s*)(?:за\\s+)?([0-9]+(?:[,.][0-9]{1,2})?|сто|двести|триста|четыреста|пятьсот|шестьсот|семьсот|восемьсот|девятьсот|тысяча|тысячу|тысячи)\\s*(?:рублей|рубля|рубль|руб|р)\\s*$").find(text)
+        val priceMatch = Regex("(?:,?\\s*)(?:за\\s+)?([0-9]+(?:[,.][0-9]{1,2})?|сто|двести|триста|четыреста|пятьсот|шестьсот|семьсот|восемьсот|девятьсот|тысяча|тысячу|тысячи)\\s*(?:рублей|рубля|рубль|руб)\\s*$").find(text)
         if (priceMatch != null) {
             val token = priceMatch.groupValues[1]
             price = spokenPrices[token] ?: token.replace(',', '.').toDoubleOrNull()
             if (price == null || price < 0.0) return null
             text = text.substring(0, priceMatch.range.first).trim().trimEnd(',', ' ')
         }
-
-        val zoneMatch = Regex("\\s+в\\s+(холодильник|аптечку|ванную|гараж)$").find(text)
-        val zone = zoneMatch?.groupValues?.get(1)?.let { zoneFor(it) }
-        if (zoneMatch != null) text = text.substring(0, zoneMatch.range.first).trim()
 
         val parsed = parseQuantityAndItem(text) ?: return null
         return parsed.copy(zone = zone, totalPrice = price, action = "ADD")
