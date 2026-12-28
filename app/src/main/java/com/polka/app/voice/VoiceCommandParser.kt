@@ -106,7 +106,7 @@ object VoiceCommandParser {
         val unit = if (unitIndex >= 0) words[unitIndex] else "шт."
         val name = if (unitIndex >= 0) {
             (words.take(unitIndex) + words.drop(unitIndex + 1)).joinToString(" ")
-        } else phrase
+        } else normalizedPhrase
         if (name.isBlank() || quantity <= 0.0) return null
         return ParsedAddCommand(name.trim(), quantity, unit, null)
     }
