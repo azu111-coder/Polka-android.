@@ -315,21 +315,7 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
             } else {
                 val zoneItems = allItems.filter { it.zone == selectedZone }
                 val expiringSoon = zoneItems.count { it.expiresAt != null && isWithinDays(it.expiresAt, 7) }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text(selectedZone!!, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "${zoneItems.size} позиций" + if (expiringSoon > 0) " · скоро истекает: $expiringSoon" else "",
-                            color = Muted,
-                            fontSize = 12.sp
-                        )
-                    }
-                    TextButton(onClick = { showAddDialog = true }) { Text("+ Добавить") }
-                }
+                // The zone title and count are displayed inside the table header.
                 if (zoneItems.isEmpty()) {
                     Column(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -344,13 +330,13 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                 } else {
                     Column(
                         modifier = Modifier.weight(1f).fillMaxWidth()
-                            .background(Color(0xFFF9FAF4), RoundedCornerShape(12.dp))
-                            .border(1.dp, Color(0xFFB8C0AA), RoundedCornerShape(12.dp))
+                            .background(Color(0xFFF9FAF4), RoundedCornerShape(5.dp))
+                            .border(1.5.dp, Color(0xFF89957D), RoundedCornerShape(5.dp))
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth()
-                                .background(Color(0xFFE2E8D8))
-                                .padding(horizontal = 8.dp, vertical = 11.dp),
+                                .background(Color(0xFFDCE5D2))
+                                .padding(horizontal = 7.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Наименование", modifier = Modifier.weight(1.55f), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -368,35 +354,35 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                                     modifier = Modifier.fillMaxWidth()
                                         .background(if (zoneItems.indexOf(item) % 2 == 0) Color.White else Color(0xFFF1F4EB))
                                         .clickable { editingItem = item }
-                                        .padding(start = 8.dp, end = 3.dp, top = 7.dp, bottom = 7.dp),
+                                        .padding(start = 0.dp, end = 0.dp, top = 0.dp, bottom = 0.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         item.name,
-                                        modifier = Modifier.weight(1.55f).padding(end = 4.dp),
-                                        color = Ink, fontSize = 12.sp, maxLines = 2
+                                        modifier = Modifier.weight(1.55f).padding(horizontal = 7.dp, vertical = 11.dp),
+                                        color = Ink, fontSize = 13.sp, maxLines = 2
                                     )
                                     Text(
                                         "${formatQuantity(item.quantity)} ${item.unit}",
-                                        modifier = Modifier.weight(0.85f),
-                                        color = Ink, fontSize = 11.sp, maxLines = 2
+                                        modifier = Modifier.weight(0.85f).padding(horizontal = 5.dp, vertical = 11.dp),
+                                        color = Ink, fontSize = 12.sp, maxLines = 2
                                     )
                                     Text(
                                         item.expiresAt?.let { formatDate(it) } ?: "—",
-                                        modifier = Modifier.weight(0.9f),
+                                        modifier = Modifier.weight(0.9f).padding(horizontal = 5.dp, vertical = 11.dp),
                                         color = if (item.expiresAt != null && isExpired(item.expiresAt)) Danger else Muted,
-                                        fontSize = 10.sp, maxLines = 2
+                                        fontSize = 11.sp, maxLines = 2
                                     )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = { pendingMove = item }, modifier = Modifier.width(23.dp).height(30.dp)) {
+                                    Row(modifier = Modifier.width(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(onClick = { pendingMove = item }, modifier = Modifier.weight(1f).height(42.dp)) {
                                             Text("↔", color = Accent, fontSize = 15.sp)
                                         }
-                                        IconButton(onClick = { pendingDelete = item }, modifier = Modifier.width(23.dp).height(30.dp)) {
+                                        IconButton(onClick = { pendingDelete = item }, modifier = Modifier.weight(1f).height(42.dp)) {
                                             Text("×", color = Danger, fontSize = 17.sp)
                                         }
                                     }
                                 }
-                                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFDCE2D3)))
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFB8C0AA)))
                             }
                         }
                     }
