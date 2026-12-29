@@ -147,6 +147,7 @@ fun VoiceControl(dao: InventoryDao) {
         if (granted) startListening() else status = "Без доступа к микрофону голосовой ввод не работает."
     }
 
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Card(
         modifier = Modifier.size(72.dp),
         shape = CircleShape,
@@ -371,6 +372,7 @@ fun VoiceControl(dao: InventoryDao) {
                 }
                 }
             }
+    }
 }
 
 private fun formatVoiceQuantity(value: Double): String =
