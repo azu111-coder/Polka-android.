@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Kitchen
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -280,11 +281,22 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                     }
                 }
 
-                Button(
-                    onClick = { showAssistant = true },
-                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(68.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("Спросить Полку", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    IconButton(
+                        onClick = { showAssistant = true },
+                        modifier = Modifier.width(58.dp).height(58.dp)
+                            .background(Color(0xFFC9D8B8), RoundedCornerShape(50))
+                    ) {
+                        Icon(
+                            Icons.Rounded.Mic,
+                            contentDescription = "Голосовой ввод",
+                            tint = Color(0xFF43523A),
+                            modifier = Modifier.width(28.dp)
+                        )
+                    }
                 }
 
                 Row(
@@ -330,30 +342,62 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                         OutlinedButton(onClick = { showAddDialog = true }) { Text("Добавить предмет") }
                     }
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(bottom = 12.dp)
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                            .background(Color(0xFFF9FAF4), RoundedCornerShape(12.dp))
+                            .border(1.dp, Color(0xFFB8C0AA), RoundedCornerShape(12.dp))
                     ) {
-                        items(zoneItems, key = { it.id }) { item ->
-                            InventoryItemCard(
-                                item = item,
-                                onEdit = { editingItem = item },
-                                onDelete = { pendingDelete = item },
-                                onMove = { pendingMove = item },
-                                onQuantityChange = { newQuantity ->
-                                    scope.launch {
-                                        val delta = newQuantity - item.quantity
-                                        dao.updateQuantity(item.id, newQuantity.coerceAtLeast(0.0))
-                                        if (delta != 0.0) dao.insertMovement(
-                                            StockMovement(itemId = item.id, itemName = item.name,
-                                                type = if (delta < 0) "CONSUME" else "ADJUST",
-                                                quantity = kotlin.math.abs(delta), unit = item.unit,
-                                                fromZone = item.zone, toZone = item.zone)
-                                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(Color(0xFFE2E8D8))
+                                .padding(horizontal = 8.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Наименование", modifier = Modifier.weight(1.55f), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Кол-во", modifier = Modifier.weight(0.85f), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Срок", modifier = Modifier.weight(0.9f), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(42.dp))
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFB8C0AA)))
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 8.dp)
+                        ) {
+                            items(zoneItems, key = { it.id }) { item ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .background(if (zoneItems.indexOf(item) % 2 == 0) Color.White else Color(0xFFF1F4EB))
+                                        .clickable { editingItem = item }
+                                        .padding(start = 8.dp, end = 3.dp, top = 7.dp, bottom = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        item.name,
+                                        modifier = Modifier.weight(1.55f).padding(end = 4.dp),
+                                        color = Ink, fontSize = 12.sp, maxLines = 2
+                                    )
+                                    Text(
+                                        "${formatQuantity(item.quantity)} ${item.unit}",
+                                        modifier = Modifier.weight(0.85f),
+                                        color = Ink, fontSize = 11.sp, maxLines = 2
+                                    )
+                                    Text(
+                                        item.expiresAt?.let { formatDate(it) } ?: "—",
+                                        modifier = Modifier.weight(0.9f),
+                                        color = if (item.expiresAt != null && isExpired(item.expiresAt)) Danger else Muted,
+                                        fontSize = 10.sp, maxLines = 2
+                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(onClick = { pendingMove = item }, modifier = Modifier.width(23.dp).height(30.dp)) {
+                                            Text("↔", color = Accent, fontSize = 15.sp)
+                                        }
+                                        IconButton(onClick = { pendingDelete = item }, modifier = Modifier.width(23.dp).height(30.dp)) {
+                                            Text("×", color = Danger, fontSize = 17.sp)
+                                        }
                                     }
                                 }
-                            )
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFDCE2D3)))
+                            }
                         }
                     }
                     Button(
