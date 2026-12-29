@@ -67,6 +67,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.EventNote
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -169,6 +177,7 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
     var searchQuery by remember { mutableStateOf("") }
     var pendingMove by remember { mutableStateOf<InventoryItem?>(null) }
     var showSettings by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
 
     // Keep the app on its home screen; use Android's back gesture for in-app navigation.
     BackHandler(enabled = true) {
@@ -186,82 +195,47 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Paper) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF514737)) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text("полка", color = Ink, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
-                    Text("ДОМ · ЗАПАСЫ · ПОРЯДОК", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
+                Icon(Icons.Rounded.Home, contentDescription = null, tint = Color(0xFFF7F1E5), modifier = Modifier.width(38.dp))
+                Text("Полка", color = Color(0xFFFFFBF2), fontSize = 29.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { showSearch = !showSearch; if (!showSearch) searchQuery = "" }) {
+                    Icon(Icons.Rounded.Search, contentDescription = "Поиск покупок", tint = Color.White, modifier = Modifier.width(27.dp))
                 }
-                if (selectedZone != null) {
-                    Text(
-                        "← Назад",
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { selectedZone = null }.padding(8.dp),
-                        fontWeight = FontWeight.SemiBold
-                    )
-                } else {
-                    IconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Настройки", tint = MaterialTheme.colorScheme.primary)
-                    }
+                IconButton(onClick = { showSettings = true }) {
+                    Icon(Icons.Rounded.Settings, contentDescription = "Настройки", tint = Color.White, modifier = Modifier.width(27.dp))
                 }
             }
-            Spacer(modifier = Modifier.height(18.dp))
 
             if (selectedZone == null) {
-                Text("Ваше пространство", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                val soonCount = allItems.count { it.expiresAt != null && isWithinDays(it.expiresAt, 7) && !isExpired(it.expiresAt) }
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { showExpiryList = true },
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE1E7D5)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text("Всего позиций", color = Muted, fontSize = 11.sp)
-                            Text(allItems.size.toString(), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("Скоро истекает", color = Muted, fontSize = 11.sp)
-                            Text(soonCount.toString(), color = if (soonCount > 0) Warning else Accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Поиск по всем запасам") }
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = { showCostAnalytics = true }, modifier = Modifier.weight(1f)) {
-                        Text("Аналитика", fontSize = 12.sp)
-                    }
-                    OutlinedButton(onClick = { showShoppingList = true }, modifier = Modifier.weight(1f)) {
-                        Text("Покупки", fontSize = 12.sp)
-                    }
+                if (showSearch) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("Найти товар") }
+                    )
                 }
                 if (searchQuery.isNotBlank()) {
                     val results = allItems.filter { it.name.contains(searchQuery.trim(), ignoreCase = true) }
                     if (results.isEmpty()) {
-                        Text("Ничего не найдено", color = Muted, fontSize = 13.sp)
-                        Spacer(modifier = Modifier.weight(1f))
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text("Ничего не найдено", color = Color.White.copy(alpha = 0.8f))
+                        }
                     } else {
                         LazyColumn(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(bottom = 8.dp)
+                            contentPadding = PaddingValues(bottom = 6.dp)
                         ) {
                             items(results, key = { it.id }) { item ->
                                 InventoryItemCard(
@@ -289,9 +263,9 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        contentPadding = PaddingValues(bottom = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(zones.size) { index ->
                             val zone = zones[index]
@@ -301,8 +275,25 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                         }
                     }
                 }
-                VoiceControl(dao)
-            } else {
+
+                Box(Modifier.fillMaxWidth().height(88.dp), contentAlignment = Alignment.Center) {
+                    VoiceControl(dao)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(66.dp)
+                        .background(Color(0xD92C251D), RoundedCornerShape(28.dp))
+                        .padding(horizontal = 5.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BottomNavItem(Icons.Rounded.Home, "Главная", true) { selectedZone = null; showSearch = false; searchQuery = "" }
+                    BottomNavItem(Icons.Rounded.ShoppingBag, "Покупки", false) { showShoppingList = true }
+                    BottomNavItem(Icons.Rounded.EventNote, "Планы", false) { showExpiryList = true }
+                    BottomNavItem(Icons.Rounded.BarChart, "Статистика", false) { showCostAnalytics = true }
+                    BottomNavItem(Icons.Rounded.MoreHoriz, "Ещё", false) { showSettings = true }
+                }
+            }            } else {
                 val zoneItems = allItems.filter { it.zone == selectedZone }
                 val expiringSoon = zoneItems.count { it.expiresAt != null && isWithinDays(it.expiresAt, 7) }
                 Row(
@@ -702,95 +693,56 @@ private fun ItemEditorDialog(
 
 @Composable
 private fun ZoneCard(zone: StorageZone, count: Int, onClick: () -> Unit) {
-    val tones = when (zone.title) {
-        "Холодильник" -> listOf(Color(0xFFF8F5EA), Color(0xFFE7EBDD))
-        "Аптечка" -> listOf(Color(0xFFF7F7EE), Color(0xFFE5EBDD))
-        "Ванная" -> listOf(Color(0xFFF2F7F1), Color(0xFFDCE9E1))
-        else -> listOf(Color(0xFFF5F1E8), Color(0xFFE5DED0))
+    val photo = when (zone.title) {
+        "Холодильник" -> "https://images.unsplash.com/photo-1571175443880-49e1d25b2bc5?w=900&auto=format&fit=crop"
+        "Аптечка" -> "https://images.unsplash.com/photo-1603398938378-e54eab446446?w=900&auto=format&fit=crop"
+        "Ванная" -> "https://images.unsplash.com/photo-1620626011761-996317b8d101?w=900&auto=format&fit=crop"
+        else -> "https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=900&auto=format&fit=crop"
     }
     Card(
-        modifier = Modifier.fillMaxWidth().height(184.dp).clickable(onClick = onClick),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        modifier = Modifier.fillMaxWidth().height(208.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(25.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF756754)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize()
-                .background(Brush.linearGradient(tones), RoundedCornerShape(28.dp))
-                .border(1.2.dp, GlassLine, RoundedCornerShape(28.dp))
-                .padding(horizontal = 13.dp, vertical = 10.dp)
-        ) {
-            Canvas(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                val w = size.width
-                val h = size.height
-                val cx = w / 2f
-                when (zone.title) {
-                    "Холодильник" -> {
-                        val left = cx - w * 0.19f
-                        val top = h * 0.05f
-                        val fridgeW = w * 0.38f
-                        val fridgeH = h * 0.88f
-                        drawRoundRect(Color(0xFFB64E43), Offset(left, top), Size(fridgeW, fridgeH), CornerRadius(22f))
-                        drawRoundRect(Color(0xFFD56A5A), Offset(left + 5f, top + 5f), Size(fridgeW - 10f, fridgeH - 10f), CornerRadius(18f))
-                        drawLine(Color(0xFF8F3934), Offset(cx, top + 5f), Offset(cx, top + fridgeH - 5f), 4f)
-                        drawLine(Color(0xFFFFE6D7), Offset(left + fridgeW * 0.83f, top + 28f), Offset(left + fridgeW * 0.83f, top + fridgeH * 0.39f), 5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                        drawLine(Color(0xFFFFE6D7), Offset(left + fridgeW * 0.83f, top + fridgeH * 0.57f), Offset(left + fridgeW * 0.83f, top + fridgeH * 0.82f), 5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                        drawRoundRect(Color(0xFFFFF8E8), Offset(left + fridgeW * 0.12f, top + fridgeH * 0.68f), Size(fridgeW * 0.22f, fridgeH * 0.12f), CornerRadius(5f))
-                        drawCircle(Color(0xFF9EB69B), 8f, Offset(left + fridgeW * 0.58f, top + fridgeH * 0.73f))
-                    }
-                    "Аптечка" -> {
-                        val boxW = w * 0.58f
-                        val boxH = h * 0.72f
-                        val left = cx - boxW / 2f
-                        val top = h * 0.16f
-                        drawRoundRect(Color(0xFFB8C8B2), Offset(left - 7f, top + 8f), Size(boxW + 14f, boxH + 10f), CornerRadius(24f))
-                        drawRoundRect(Color(0xFFFFFEF7), Offset(left, top), Size(boxW, boxH), CornerRadius(20f))
-                        drawRoundRect(Color(0xFFE8EBDD), Offset(left + 8f, top + 8f), Size(boxW - 16f, boxH - 16f), CornerRadius(15f))
-                        drawRoundRect(Color(0xFFB85E58), Offset(cx - 8f, top + boxH * 0.25f), Size(16f, boxH * 0.5f), CornerRadius(4f))
-                        drawRoundRect(Color(0xFFB85E58), Offset(cx - boxW * 0.22f, top + boxH * 0.43f), Size(boxW * 0.44f, 16f), CornerRadius(4f))
-                        drawRoundRect(Color(0xFF9EB69B), Offset(left + boxW * 0.12f, top + boxH * 0.77f), Size(boxW * 0.22f, 9f), CornerRadius(8f))
-                        drawRoundRect(Color(0xFFE7C98E), Offset(left + boxW * 0.42f, top + boxH * 0.77f), Size(boxW * 0.28f, 9f), CornerRadius(8f))
-                    }
-                    "Ванная" -> {
-                        val mirrorW = w * 0.46f
-                        val mirrorH = h * 0.57f
-                        drawRoundRect(Color(0xFFB8D0C6), Offset(cx - mirrorW / 2f, h * 0.05f), Size(mirrorW, mirrorH), CornerRadius(22f))
-                        drawRoundRect(Color(0xFFEAF4EF), Offset(cx - mirrorW / 2f + 6f, h * 0.05f + 6f), Size(mirrorW - 12f, mirrorH - 12f), CornerRadius(18f))
-                        drawRoundRect(Color(0xFFB7A58D), Offset(cx - w * 0.32f, h * 0.66f), Size(w * 0.64f, h * 0.22f), CornerRadius(12f))
-                        drawRoundRect(Color(0xFFF8F7EF), Offset(cx - w * 0.25f, h * 0.59f), Size(w * 0.5f, h * 0.13f), CornerRadius(18f))
-                        drawRoundRect(Color(0xFF7FA99A), Offset(cx - w * 0.24f, h * 0.37f), Size(w * 0.12f, h * 0.24f), CornerRadius(7f))
-                        drawRoundRect(Color(0xFFD7B98D), Offset(cx + w * 0.10f, h * 0.43f), Size(w * 0.13f, h * 0.18f), CornerRadius(7f))
-                        drawRoundRect(Color(0xFF9FB9AF), Offset(cx + w * 0.27f, h * 0.48f), Size(w * 0.09f, h * 0.13f), CornerRadius(6f))
-                    }
-                    else -> {
-                        val doorW = w * 0.66f
-                        val doorH = h * 0.70f
-                        val left = cx - doorW / 2f
-                        val top = h * 0.12f
-                        drawRoundRect(Color(0xFF59645D), Offset(left - 9f, top - 4f), Size(doorW + 18f, doorH + 15f), CornerRadius(12f))
-                        drawRoundRect(Color(0xFFB8B8A7), Offset(left, top), Size(doorW, doorH), CornerRadius(8f))
-                        for (i in 1..4) {
-                            val y = top + doorH * i / 5f
-                            drawLine(Color(0xFF737E75), Offset(left + 7f, y), Offset(left + doorW - 7f, y), 4f)
-                        }
-                        drawRoundRect(Color(0xFF8B765B), Offset(left - 20f, top + doorH * 0.52f), Size(15f, doorH * 0.43f), CornerRadius(4f))
-                        drawRoundRect(Color(0xFF8B765B), Offset(left + doorW + 5f, top + doorH * 0.52f), Size(15f, doorH * 0.43f), CornerRadius(4f))
-                        drawCircle(Color(0xFFE0C99F), 7f, Offset(left + doorW * 0.82f, top + doorH * 0.84f))
-                    }
-                }
-            }
+        Box(Modifier.fillMaxSize()) {
+            AsyncImage(
+                model = photo,
+                contentDescription = zone.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0.48f to Color.Transparent,
+                        1f to Color(0xD92C241B)
+                    )
+                )
+            )
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .padding(horizontal = 13.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(zone.title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(zone.subtitle, color = Muted, fontSize = 10.sp, maxLines = 1)
-                }
-                Text("$count", color = AccentDeep, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Icon(zone.icon, contentDescription = null, tint = Color.White, modifier = Modifier.width(27.dp))
+                Text(zone.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
+                Text("›", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Light)
             }
         }
+    }
+}
+
+@Composable
+private fun BottomNavItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.weight(1f).fillMaxSize().clickable(onClick = onClick).padding(vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, contentDescription = label, tint = if (selected) Color(0xFFC9E78E) else Color(0xFFE7E0D4), modifier = Modifier.width(22.dp))
+        Text(label, color = if (selected) Color(0xFFC9E78E) else Color(0xFFE7E0D4), fontSize = 9.sp, maxLines = 1)
     }
 }
 
