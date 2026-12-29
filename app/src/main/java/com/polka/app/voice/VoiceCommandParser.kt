@@ -81,10 +81,30 @@ object VoiceCommandParser {
             return parsed.copy(action = "QUERY")
         }
 
-        if (text.startsWith("добавь ") && text.endsWith(" в список покупок")) {
-            val phrase = text.removePrefix("добавь ").removeSuffix(" в список покупок").trim()
-            val shoppingItem = parseQuantityAndItem(phrase) ?: return null
-            return shoppingItem.copy(action = "SHOPPING")
+        // Shopping-list commands must be detected before ordinary inventory additions.
+        // Accept natural variants such as "внеси молоко в покупки", "добавь молоко
+        // в список покупок", "запиши в покупки хлеб" and "нужно купить яйца".
+        val shoppingPrefixes = listOf(
+            "внеси " to "внеси ",
+            "внести " to "внести ",
+            "добавь " to "добавь ",
+            "добавить " to "добавить ",
+            "запиши " to "запиши ",
+            "записать " to "записать ",
+            "купи " to "купи ",
+            "нужно купить " to "нужно купить "
+        )
+        val shoppingPrefix = shoppingPrefixes.firstOrNull { text.startsWith(it.first) }?.second
+        if (shoppingPrefix != null) {
+            var phrase = text.removePrefix(shoppingPrefix).trim()
+            val suffix = Regex("\\s+(?:в\\s+)?(?:список\\s+)?покуп(?:ки|ок)$").find(phrase)
+            if (suffix != null) phrase = phrase.substring(0, suffix.range.first).trim()
+            val leadingList = Regex("^в\\s+(?:список\\s+)?покуп(?:ки|ок)\\s+").find(phrase)
+            if (leadingList != null) phrase = phrase.removeRange(leadingList.range).trim()
+            if (shoppingPrefix == "нужно купить " || suffix != null || leadingList != null) {
+                val shoppingItem = parseQuantityAndItem(phrase) ?: return null
+                return shoppingItem.copy(action = "SHOPPING")
+            }
         }
 
         if (!text.startsWith("добавь ")) return null
