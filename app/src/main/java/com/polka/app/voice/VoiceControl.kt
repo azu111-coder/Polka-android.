@@ -371,7 +371,6 @@ fun VoiceControl(dao: InventoryDao) {
                 }
                 }
             }
-        }
 }
 
 private fun formatVoiceQuantity(value: Double): String =
