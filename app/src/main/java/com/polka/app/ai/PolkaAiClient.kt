@@ -58,7 +58,7 @@ object PolkaAiClient {
                 itemName = it.optString("itemName"),
                 quantity = it.optDouble("quantity", 1.0),
                 unit = it.optString("unit", "шт."),
-                zone = it.optString("zone").takeIf(String::isNotBlank),
+                zone = it.optString("zone").takeIf { value -> value.isNotBlank() },
                 sourceZone = it.optString("sourceZone").takeIf(String::isNotBlank),
                 destinationZone = it.optString("destinationZone").takeIf(String::isNotBlank)
             )
