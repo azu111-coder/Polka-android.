@@ -384,6 +384,7 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
                 }
 
                 pendingAction?.let { action ->
+                    val actionZone = action.zone ?: selectedZone
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = Color(0xFFECEFE4)),
@@ -394,7 +395,7 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
                             verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             Text(actionTitle(action), color = AssistantInk, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            if ((action.type == "ADD" || action.type == "CONSUME") && (action.zone ?: selectedZone) !in AssistantZones) {
+                            if ((action.type == "ADD" || action.type == "CONSUME") && (actionZone == null || actionZone !in AssistantZones)) {
                                 Text("Выбери место хранения:", color = AssistantMuted, fontSize = 12.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     AssistantZones.take(2).forEach { zone ->
@@ -411,15 +412,15 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
                                     }
                                 }
                             } else if (action.type == "ADD" || action.type == "CONSUME") {
-                                Text("Место: ${action.zone ?: selectedZone}", color = AssistantMuted, fontSize = 12.sp)
+                                Text("Место: $actionZone", color = AssistantMuted, fontSize = 12.sp)
                             }
                             Button(
                                 onClick = { confirmAction() },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !busy && (action.type == "SHOPPING" ||
                                     action.type == "TRANSFER" ||
-                                    (action.type == "ADD" && (action.zone ?: selectedZone) in AssistantZones) ||
-                                    (action.type == "CONSUME" && (action.zone ?: selectedZone) in AssistantZones))
+                                    (action.type == "ADD" && actionZone != null && actionZone in AssistantZones) ||
+                                    (action.type == "CONSUME" && actionZone != null && actionZone in AssistantZones))
                             ) {
                                 Text("Подтвердить и внести")
                             }
