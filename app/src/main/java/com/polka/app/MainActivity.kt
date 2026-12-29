@@ -783,6 +783,7 @@ private fun formatMoney(value: Double): String =
 private fun ShoppingListDialog(dao: InventoryDao, onDismiss: () -> Unit) {
     val list by dao.observeShoppingList().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    var showManualAdd by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var quantity by remember { mutableStateOf("1") }
     var unit by remember { mutableStateOf("шт.") }
@@ -790,22 +791,101 @@ private fun ShoppingListDialog(dao: InventoryDao, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Список покупок") },
+        title = { Text("Покупки") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Что купить") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = quantity, onValueChange = { quantity = it },
-                        label = { Text("Количество") }, modifier = Modifier.weight(1f), singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = unit, onValueChange = { unit = it },
-                        label = { Text("Единица") }, modifier = Modifier.weight(1f), singleLine = true
-                    )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Нужно купить", fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text("${list.size} поз.", color = Muted, fontSize = 12.sp)
                 }
-                Button(
-                    enabled = name.isNotBlank() && (quantity.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0 && unit.isNotBlank(),
+                if (list.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(150.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Список пока пуст. Добавь покупку голосом или вручную.", color = Muted, fontSize = 13.sp)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().height(300.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
+                        items(list, key = { it.id }) { entry ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(entry.name, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = Ink)
+                                    Text("${formatQuantity(entry.quantity)} ${entry.unit}", color = Muted, fontSize = 12.sp)
+                                }
+                                TextButton(
+                                    onClick = { purchasedEntry = entry },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text("В запасы", color = Accent, fontSize = 12.sp)
+                                }
+                            }
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(Accent.copy(alpha = 0.14f)))
+                        }
+                    }
+                }
+                OutlinedButton(
+                    onClick = { showManualAdd = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 9.dp)
+                ) {
+                    Text("+ Добавить вручную")
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
+    )
+
+    if (showManualAdd) {
+        AlertDialog(
+            onDismissRequest = { showManualAdd = false },
+            title = { Text("Добавить покупку") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Название товара") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = quantity,
+                            onValueChange = { quantity = it },
+                            label = { Text("Количество") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = unit,
+                            onValueChange = { unit = it },
+                            label = { Text("Единица") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = name.isNotBlank() &&
+                        (quantity.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0 &&
+                        unit.isNotBlank(),
                     onClick = {
                         scope.launch {
                             dao.insertShoppingItem(
@@ -817,39 +897,17 @@ private fun ShoppingListDialog(dao: InventoryDao, onDismiss: () -> Unit) {
                             )
                             name = ""
                             quantity = "1"
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Добавить в список") }
-                Text("Нужно купить: ${list.size}", fontWeight = FontWeight.SemiBold)
-                if (list.isEmpty()) {
-                    Text("Список пока пуст.", color = Muted, fontSize = 12.sp)
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.height(210.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(list, key = { it.id }) { entry ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(entry.name, fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                                    Text("${formatQuantity(entry.quantity)} ${entry.unit}", color = Muted, fontSize = 11.sp)
-                                }
-                                TextButton(onClick = { purchasedEntry = entry }) {
-                                    Text("В запасы", color = Accent, fontSize = 12.sp)
-                                }
-                            }
+                            unit = "шт."
+                            showManualAdd = false
                         }
                     }
-                }
+                ) { Text("Добавить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showManualAdd = false }) { Text("Отмена") }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
-    )
+        )
+    }
 
     purchasedEntry?.let { entry ->
         AlertDialog(
