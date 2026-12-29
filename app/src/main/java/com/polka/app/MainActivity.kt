@@ -361,21 +361,21 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                                 ) {
                                     Text(
                                         item.name,
-                                        modifier = Modifier.weight(1.55f).padding(horizontal = 7.dp, vertical = 11.dp),
+                                        modifier = Modifier.weight(1.55f).border(0.7.dp, Color(0xFFB8C0AA)).padding(horizontal = 7.dp, vertical = 11.dp),
                                         color = Ink, fontSize = 13.sp, maxLines = 2
                                     )
                                     Text(
                                         "${formatQuantity(item.quantity)} ${item.unit}",
-                                        modifier = Modifier.weight(0.85f).padding(horizontal = 5.dp, vertical = 11.dp),
+                                        modifier = Modifier.weight(0.85f).border(0.7.dp, Color(0xFFB8C0AA)).padding(horizontal = 5.dp, vertical = 11.dp),
                                         color = Ink, fontSize = 12.sp, maxLines = 2
                                     )
                                     Text(
                                         item.expiresAt?.let { formatDate(it) } ?: "—",
-                                        modifier = Modifier.weight(0.9f).padding(horizontal = 5.dp, vertical = 11.dp),
+                                        modifier = Modifier.weight(0.9f).border(0.7.dp, Color(0xFFB8C0AA)).padding(horizontal = 5.dp, vertical = 11.dp),
                                         color = if (item.expiresAt != null && isExpired(item.expiresAt)) Danger else Muted,
                                         fontSize = 11.sp, maxLines = 2
                                     )
-                                    Row(modifier = Modifier.width(42.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(modifier = Modifier.width(42.dp).border(0.7.dp, Color(0xFFB8C0AA)), verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(onClick = { pendingMove = item }, modifier = Modifier.weight(1f).height(42.dp)) {
                                             Text("↔", color = Accent, fontSize = 15.sp)
                                         }
