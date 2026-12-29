@@ -202,9 +202,10 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
 
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF514737)) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = if (selectedZone != null) 7.dp else 16.dp, vertical = if (selectedZone != null) 3.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (selectedZone != null) 3.dp else 10.dp)
         ) {
+            if (selectedZone == null) {
             Row(
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -218,6 +219,7 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                 IconButton(onClick = { showSettings = true }) {
                     Icon(Icons.Rounded.Settings, contentDescription = "Настройки", tint = Color.White, modifier = Modifier.width(27.dp))
                 }
+            }
             }
 
             if (selectedZone == null) {
@@ -385,12 +387,6 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFB8C0AA)))
                             }
                         }
-                    }
-                    Button(
-                        onClick = { showAddDialog = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Добавить предмет")
                     }
                 }
             }
