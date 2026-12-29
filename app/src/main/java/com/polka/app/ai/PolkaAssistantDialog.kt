@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -82,9 +83,7 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val inventory by dao.observeAll().collectAsState(initial = emptyList())
     val messages = remember {
-        mutableStateListOf(
-            AssistantLine(false, "Привет! Я Полка. Могу проверить запасы, добавить товар или записать покупку. Простые команды работают и без интернета.")
-        )
+        mutableStateListOf<AssistantLine>()
     }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -122,7 +121,7 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
                 val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 if (!phrase.isNullOrBlank()) {
                     input = phrase
-                    status = "Проверь текст и нажми отправить."
+                    status = "Команда распознана. Выполняю…"
                 } else status = "Не расслышал команду."
             }
             override fun onPartialResults(partialResults: android.os.Bundle?) = Unit
@@ -174,10 +173,10 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
                     status = "Проверяю локальные запасы…"
                     showLocalQuery(local)
                 }
-                "DELETE" -> addReply("Удаление пока выполняется вручную — открой нужную зону и удали позицию.")
+                "DELETE" -> confirmAction(local.toAssistantAction().copy(type = "CONSUME"))
                 "ADD", "SHOPPING", "TRANSFER", "CONSUME" -> {
-                    pendingAction = local.toAssistantAction()
-                    addReply("Понял команду. Проверь действие ниже и подтверди внесение.")
+                    if (local.action != "ADD" || local.zone != null) confirmAction(local.toAssistantAction())
+                    else addReply("Уточни голосом, в какой раздел добавить товар.")
                 }
                 else -> addReply("Эту команду пока лучше выполнить вручную.")
             }
@@ -192,16 +191,14 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
                     PolkaAiItem(it.name, it.quantity, it.unit, it.zone)
                 }
                 val answer = PolkaAiClient.ask(context, message, snapshot)
-                addReply(answer.reply)
                 val action = answer.action
                 if (action?.type == "QUERY") {
                     val query = ParsedAddCommand(action.itemName, action.quantity, action.unit, action.zone, action = "QUERY")
                     showLocalQuery(query)
                 } else if (action != null) {
-                    pendingAction = action
-                    selectedZone = action.zone ?: action.sourceZone
-                }
-                status = "Онлайн-помощник ответил."
+                    confirmAction(action)
+                } else status = answer.reply
+                status = if (action != null) "Выполняю команду…" else answer.reply
             } catch (error: Exception) {
                 addReply(error.message ?: "Не удалось связаться с онлайн-помощником. Простые команды продолжают работать офлайн.")
                 status = "Можно продолжить простыми командами без интернета."
@@ -211,8 +208,8 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
         }
     }
 
-    fun confirmAction() {
-        val action = pendingAction ?: return
+    fun confirmAction(actionOverride: PolkaAiAction? = null) {
+        val action = actionOverride ?: pendingAction ?: return
         val zone = action.zone ?: selectedZone
         scope.launch {
             try {
@@ -325,154 +322,42 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
         }
     }
 
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (granted && recognizer != null) {
+            listening = true
+            recognizer.startListening(speechIntent)
+            status = "Слушаю команду…"
+        } else if (!granted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        else status = "На устройстве нет сервиса распознавания речи."
+    }
+    LaunchedEffect(input) { if (input.isNotBlank() && !busy) sendMessage() }
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.9f),
-            shape = RoundedCornerShape(26.dp),
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+            shape = RoundedCornerShape(20.dp),
             color = AssistantPaper,
             shadowElevation = 12.dp
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(14.dp).imePadding(),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+                modifier = Modifier.fillMaxWidth().padding(22.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Спросить Полку", color = AssistantInk, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("Простые команды — офлайн, умный помощник — онлайн", color = AssistantMuted, fontSize = 11.sp)
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Закрыть", tint = AssistantInk)
-                    }
+                Icon(Icons.Rounded.Mic, contentDescription = null, tint = AssistantAccent, modifier = Modifier.size(58.dp))
+                Spacer(Modifier.height(18.dp))
+                Text(if (busy) "Выполняю команду…" else if (listening) "Слушаю тебя" else "Нажми микрофон и говори", color = AssistantInk, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(10.dp))
+                Text(status, color = AssistantMuted, fontSize = 14.sp)
+                if (busy) { Spacer(Modifier.height(18.dp)); CircularProgressIndicator(color = AssistantAccent) }
+                Spacer(Modifier.height(28.dp))
+                IconButton(onClick = { if (recognizer != null && !busy) { listening = true; status = "Слушаю команду…"; recognizer.cancel(); recognizer.startListening(speechIntent) } }, enabled = !busy, modifier = Modifier.size(76.dp).background(Color(0xFFE2EBDD), CircleShape)) {
+                    Icon(Icons.Rounded.Mic, contentDescription = "Говорить", tint = AssistantAccent, modifier = Modifier.size(38.dp))
                 }
-
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    itemsIndexed(messages) { _, line ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (line.fromUser) Arrangement.End else Arrangement.Start
-                        ) {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(0.88f),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (line.fromUser) Color(0xFFE5EBDD) else Color.White
-                                ),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                            ) {
-                                Text(
-                                    line.text,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    color = AssistantInk,
-                                    fontSize = 14.sp
-                                )
-                            }
-                        }
-                    }
-                    if (busy) {
-                        item {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = AssistantAccent, strokeWidth = 2.dp)
-                                Text("Думаю…", color = AssistantMuted, fontSize = 13.sp)
-                            }
-                        }
-                    }
-                }
-
-                pendingAction?.let { action ->
-                    val actionZone = action.zone ?: selectedZone
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFECEFE4)),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(11.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Text(actionTitle(action), color = AssistantInk, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            if ((action.type == "ADD" || action.type == "CONSUME") && (actionZone == null || actionZone !in AssistantZones)) {
-                                Text("Выбери место хранения:", color = AssistantMuted, fontSize = 12.sp)
-                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    AssistantZones.take(2).forEach { zone ->
-                                        OutlinedButton(onClick = { selectedZone = zone }, modifier = Modifier.weight(1f)) {
-                                            Text(zone, fontSize = 11.sp)
-                                        }
-                                    }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    AssistantZones.drop(2).forEach { zone ->
-                                        OutlinedButton(onClick = { selectedZone = zone }, modifier = Modifier.weight(1f)) {
-                                            Text(zone, fontSize = 11.sp)
-                                        }
-                                    }
-                                }
-                            } else if (action.type == "ADD" || action.type == "CONSUME") {
-                                Text("Место: $actionZone", color = AssistantMuted, fontSize = 12.sp)
-                            }
-                            Button(
-                                onClick = { confirmAction() },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = !busy && (action.type == "SHOPPING" ||
-                                    action.type == "TRANSFER" ||
-                                    (action.type == "ADD" && actionZone != null && actionZone in AssistantZones) ||
-                                    (action.type == "CONSUME" && actionZone != null && actionZone in AssistantZones))
-                            ) {
-                                Text("Подтвердить и внести")
-                            }
-                            TextButton(
-                                onClick = { pendingAction = null; selectedZone = null },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Отмена", color = AssistantMuted) }
-                        }
-                    }
-                }
-
-                Text(status, color = AssistantMuted, fontSize = 11.sp)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    OutlinedTextField(
-                        value = input,
-                        onValueChange = { input = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text("Напиши команду или вопрос") },
-                        maxLines = 3,
-                        enabled = !busy
-                    )
-                    IconButton(
-                        onClick = {
-                            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                            if (granted) {
-                                if (recognizer != null) {
-                                    listening = true
-                                    recognizer.startListening(speechIntent)
-                                } else status = "На устройстве нет сервиса распознавания речи."
-                            } else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.size(42.dp).background(
-                            if (listening) Color(0xFFDCE6D3) else Color(0xFFE8EBDD),
-                            CircleShape
-                        )
-                    ) {
-                        Icon(Icons.Rounded.Mic, contentDescription = "Голосовой ввод", tint = AssistantAccent)
-                    }
-                    IconButton(
-                        onClick = { sendMessage() },
-                        enabled = input.isNotBlank() && !busy,
-                        modifier = Modifier.size(42.dp).background(AssistantAccent, CircleShape)
-                    ) {
-                        Icon(Icons.Rounded.Send, contentDescription = "Отправить", tint = Color.White)
-                    }
-                }
-            }
-        }
+                Spacer(Modifier.height(20.dp))
+                TextButton(onClick = onDismiss) { Text("Закрыть", color = AssistantMuted) }
+            }        }
     }
 }
 
