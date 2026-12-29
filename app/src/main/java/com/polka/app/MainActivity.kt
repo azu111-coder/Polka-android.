@@ -277,7 +277,7 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                     }
                 }
 
-                Box(Modifier.fillMaxWidth().height(88.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     VoiceControl(dao)
                 }
 
