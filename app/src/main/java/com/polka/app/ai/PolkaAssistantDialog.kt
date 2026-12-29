@@ -158,56 +158,6 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
         }
     }
 
-    fun sendMessage() {
-        val message = input.trim()
-        if (message.isBlank() || busy) return
-        input = ""
-        messages.add(AssistantLine(true, message))
-        pendingAction = null
-        selectedZone = null
-
-        val local = VoiceCommandParser.parseAddCommand(message)
-        if (local != null) {
-            when (local.action) {
-                "QUERY" -> {
-                    status = "Проверяю локальные запасы…"
-                    showLocalQuery(local)
-                }
-                "DELETE" -> confirmAction(local.toAssistantAction().copy(type = "CONSUME"))
-                "ADD", "SHOPPING", "TRANSFER", "CONSUME" -> {
-                    if (local.action != "ADD" || local.zone != null) confirmAction(local.toAssistantAction())
-                    else addReply("Уточни голосом, в какой раздел добавить товар.")
-                }
-                else -> addReply("Эту команду пока лучше выполнить вручную.")
-            }
-            return
-        }
-
-        busy = true
-        status = "Подключаю онлайн-помощника…"
-        scope.launch {
-            try {
-                val snapshot = inventory.map {
-                    PolkaAiItem(it.name, it.quantity, it.unit, it.zone)
-                }
-                val answer = PolkaAiClient.ask(context, message, snapshot)
-                val action = answer.action
-                if (action?.type == "QUERY") {
-                    val query = ParsedAddCommand(action.itemName, action.quantity, action.unit, action.zone, action = "QUERY")
-                    showLocalQuery(query)
-                } else if (action != null) {
-                    confirmAction(action)
-                } else status = answer.reply
-                status = if (action != null) "Выполняю команду…" else answer.reply
-            } catch (error: Exception) {
-                addReply(error.message ?: "Не удалось связаться с онлайн-помощником. Простые команды продолжают работать офлайн.")
-                status = "Можно продолжить простыми командами без интернета."
-            } finally {
-                busy = false
-            }
-        }
-    }
-
     fun confirmAction(actionOverride: PolkaAiAction? = null) {
         val action = actionOverride ?: pendingAction ?: return
         val zone = action.zone ?: selectedZone
@@ -318,6 +268,57 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
                 status = "Готово."
             } catch (error: Exception) {
                 addReply("Не получилось выполнить действие: ${error.message ?: "ошибка"}")
+            }
+        }
+    }
+
+
+    fun sendMessage() {
+        val message = input.trim()
+        if (message.isBlank() || busy) return
+        input = ""
+        messages.add(AssistantLine(true, message))
+        pendingAction = null
+        selectedZone = null
+
+        val local = VoiceCommandParser.parseAddCommand(message)
+        if (local != null) {
+            when (local.action) {
+                "QUERY" -> {
+                    status = "Проверяю локальные запасы…"
+                    showLocalQuery(local)
+                }
+                "DELETE" -> confirmAction(local.toAssistantAction().copy(type = "CONSUME"))
+                "ADD", "SHOPPING", "TRANSFER", "CONSUME" -> {
+                    if (local.action != "ADD" || local.zone != null) confirmAction(local.toAssistantAction())
+                    else addReply("Уточни голосом, в какой раздел добавить товар.")
+                }
+                else -> addReply("Эту команду пока лучше выполнить вручную.")
+            }
+            return
+        }
+
+        busy = true
+        status = "Подключаю онлайн-помощника…"
+        scope.launch {
+            try {
+                val snapshot = inventory.map {
+                    PolkaAiItem(it.name, it.quantity, it.unit, it.zone)
+                }
+                val answer = PolkaAiClient.ask(context, message, snapshot)
+                val action = answer.action
+                if (action?.type == "QUERY") {
+                    val query = ParsedAddCommand(action.itemName, action.quantity, action.unit, action.zone, action = "QUERY")
+                    showLocalQuery(query)
+                } else if (action != null) {
+                    confirmAction(action)
+                } else status = answer.reply
+                status = if (action != null) "Выполняю команду…" else answer.reply
+            } catch (error: Exception) {
+                addReply(error.message ?: "Не удалось связаться с онлайн-помощником. Простые команды продолжают работать офлайн.")
+                status = "Можно продолжить простыми командами без интернета."
+            } finally {
+                busy = false
             }
         }
     }
