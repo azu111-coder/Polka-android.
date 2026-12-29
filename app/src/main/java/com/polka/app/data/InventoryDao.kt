@@ -43,6 +43,9 @@ interface InventoryDao {
     @Query("SELECT * FROM inventory_items WHERE name = :name COLLATE NOCASE AND zone = :zone LIMIT 1")
     suspend fun findByNameAndZone(name: String, zone: String): InventoryItem?
 
+    @Query("SELECT * FROM inventory_items WHERE zone = :zone ORDER BY name COLLATE NOCASE")
+    suspend fun getItemsInZone(zone: String): List<InventoryItem>
+
     @Query("SELECT COUNT(*) FROM inventory_items")
     fun observeCount(): Flow<Int>
 
