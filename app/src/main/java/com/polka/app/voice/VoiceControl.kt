@@ -148,6 +148,7 @@ fun VoiceControl(dao: InventoryDao) {
     }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(status, color = VoiceMuted, fontSize = 12.sp)
     Card(
         modifier = Modifier.size(72.dp),
         shape = CircleShape,
@@ -240,17 +241,31 @@ fun VoiceControl(dao: InventoryDao) {
                                     val zone = selectedZone ?: run { status = "Сначала выбери раздел хранения."; return@launch }
                                     when (command.action) {
                                         "DELETE" -> {
-                                            val existing = dao.findByNameAndZone(command.itemName, zone)
-                                            if (existing == null) {
-                                                status = "Не нашёл ${command.itemName} в зоне «$zone»."
-                                            } else {
-                                                dao.insertMovement(StockMovement(
-                                                    itemId = existing.id, itemName = existing.name, type = "DELETE",
-                                                    quantity = existing.quantity, unit = existing.unit,
-                                                    fromZone = zone, toZone = null
-                                                ))
-                                                dao.delete(existing)
-                                                status = "Удалено из «$zone»: ${existing.name}."
+                                            val zoneItems = dao.getItemsInZone(zone)
+                                            val requested = normalizeForVoiceMatch(command.itemName)
+                                            val exact = zoneItems.firstOrNull {
+                                                normalizeForVoiceMatch(it.name) == requested
+                                            }
+                                            val closeMatches = if (exact == null) zoneItems.filter {
+                                                voiceEditDistanceAtMostOne(normalizeForVoiceMatch(it.name), requested)
+                                            } else emptyList()
+                                            val existing = exact ?: closeMatches.singleOrNull()
+                                            when {
+                                                existing != null -> {
+                                                    dao.insertMovement(StockMovement(
+                                                        itemId = existing.id, itemName = existing.name, type = "DELETE",
+                                                        quantity = existing.quantity, unit = existing.unit,
+                                                        fromZone = zone, toZone = null
+                                                    ))
+                                                    dao.delete(existing)
+                                                    status = "Удалено из «$zone»: ${existing.name}."
+                                                }
+                                                closeMatches.size > 1 -> {
+                                                    status = "Нашёл несколько похожих названий. Уточни название товара."
+                                                }
+                                                else -> {
+                                                    status = "Не нашёл «${command.itemName}» в «$zone». Проверь название в списке."
+                                                }
                                             }
                                         }
                                         "CONSUME" -> {
@@ -380,3 +395,28 @@ private fun formatVoiceQuantity(value: Double): String =
 
 private fun formatMoney(value: Double): String =
     String.format(java.util.Locale.getDefault(), "%.2f ₽", value).replace(",00 ₽", " ₽")
+
+
+private fun normalizeForVoiceMatch(value: String): String =
+    value.lowercase().replace("ё", "е").trim().replace(Regex("\\s+"), " ")
+
+private fun voiceEditDistanceAtMostOne(first: String, second: String): Boolean {
+    if (kotlin.math.abs(first.length - second.length) > 1) return false
+    var i = 0
+    var j = 0
+    var edits = 0
+    while (i < first.length && j < second.length) {
+        if (first[i] == second[j]) {
+            i++
+            j++
+        } else {
+            edits++
+            if (edits > 1) return false
+            if (first.length > second.length) i++
+            else if (second.length > first.length) j++
+            else { i++; j++ }
+        }
+    }
+    if (i < first.length || j < second.length) edits++
+    return edits <= 1
+}
