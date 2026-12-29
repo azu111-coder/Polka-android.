@@ -294,7 +294,7 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                     BottomNavItem(Icons.Rounded.BarChart, "Статистика", false) { showCostAnalytics = true }
                     BottomNavItem(Icons.Rounded.MoreHoriz, "Ещё", false) { showSettings = true }
                 }
-            }            } else {
+            } else {
                 val zoneItems = allItems.filter { it.zone == selectedZone }
                 val expiringSoon = zoneItems.count { it.expiresAt != null && isWithinDays(it.expiresAt, 7) }
                 Row(
