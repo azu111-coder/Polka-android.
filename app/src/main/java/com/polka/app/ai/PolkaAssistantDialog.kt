@@ -219,7 +219,7 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
             try {
                 when (action.type) {
                     "ADD" -> {
-                        if (zone !in AssistantZones) {
+                        if (zone == null || zone !in AssistantZones) {
                             status = "Сначала выбери место хранения."
                             return@launch
                         }
@@ -283,7 +283,7 @@ fun PolkaAssistantDialog(dao: InventoryDao, onDismiss: () -> Unit) {
                     "TRANSFER" -> {
                         val from = action.sourceZone
                         val to = action.destinationZone
-                        if (from !in AssistantZones || to !in AssistantZones || from == to) {
+                        if (from == null || to == null || from !in AssistantZones || to !in AssistantZones || from == to) {
                             addReply("Не удалось определить обе зоны переноса. Уточни, откуда и куда перенести товар.")
                         } else {
                             val existing = dao.findByNameAndZone(action.itemName, from!!)
