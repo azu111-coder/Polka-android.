@@ -85,6 +85,7 @@ import com.polka.app.data.ShoppingListItem
 import com.polka.app.data.StockMovement
 import com.polka.app.data.PolkaDatabase
 import com.polka.app.voice.VoiceControl
+import com.polka.app.ai.PolkaAssistantDialog
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -179,10 +180,12 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
     var pendingMove by remember { mutableStateOf<InventoryItem?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
+    var showAssistant by remember { mutableStateOf(false) }
 
     // Keep the app on its home screen; use Android's back gesture for in-app navigation.
     BackHandler(enabled = true) {
         when {
+            showAssistant -> showAssistant = false
             showSettings -> showSettings = false
             showAddDialog -> showAddDialog = false
             editingItem != null -> editingItem = null
@@ -277,8 +280,11 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                     }
                 }
 
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    VoiceControl(dao)
+                Button(
+                    onClick = { showAssistant = true },
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) {
+                    Text("Спросить Полку", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
 
                 Row(
@@ -359,6 +365,10 @@ private fun PolkaHome(dao: InventoryDao, fontScale: Float, themeName: String, on
                 }
             }
         }
+    }
+
+    if (showAssistant) {
+        PolkaAssistantDialog(dao = dao, onDismiss = { showAssistant = false })
     }
 
     if (showSettings) {
