@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.Button
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.size
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.polka.app.data.InventoryDao
@@ -144,30 +146,23 @@ fun VoiceControl(dao: InventoryDao) {
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = VoiceAccent)
+        modifier = Modifier.size(72.dp),
+        shape = CircleShape,
+        colors = CardDefaults.cardColors(containerColor = VoiceAccent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Box(
+            modifier = Modifier.fillMaxSize().clickable {
+                val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                if (granted) startListening() else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            },
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable {
-                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                    if (granted) startListening() else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Icon(Icons.Rounded.Mic, contentDescription = "Голосовой ввод", tint = Color.White)
-                Column {
-                    Text("Сказать Полке", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                    Text(status, color = Color.White.copy(alpha = 0.94f), fontSize = 12.sp)
-                }
-            }
+            Icon(Icons.Rounded.Mic, contentDescription = "Голосовой ввод", tint = Color.White, modifier = Modifier.size(30.dp))
+        }
+    }
 
-            pendingCommand?.let { command ->
+    pendingCommand?.let { command ->
                 Card(
                     modifier = Modifier.fillMaxWidth().imePadding(),
                     shape = RoundedCornerShape(18.dp),
