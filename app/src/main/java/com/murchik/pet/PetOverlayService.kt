@@ -29,7 +29,7 @@ class PetOverlayService : Service() {
         const val ACTION_STOP = "com.murchik.pet.STOP"
         private const val CHANNEL = "murchik_pet"
         private const val PET_W = 150
-        private const val PET_H = 140
+        private const val PET_H = 195
     }
 
     private lateinit var windowManager: WindowManager
@@ -441,6 +441,8 @@ class PetOverlayService : Service() {
             canvas.save()
             if (direction < 0) canvas.scale(-1f, 1f, width / 2f, height / 2f)
             canvas.translate(0f, bob - jump * 0.25f)
+            // Reserve real vertical space for the inflated canopy and long suspension lines.
+            if (mood == Mood.PARACHUTE) canvas.translate(0f, 48f)
 
             val bodyFur = paint(Color.rgb(224, 166, 105))
             val furLight = paint(Color.rgb(247, 218, 180))
@@ -453,31 +455,41 @@ class PetOverlayService : Service() {
             val stride = if (mood == Mood.RUN) sin(phase.toDouble()).toFloat() * 9f else if (mood == Mood.PARACHUTE) sin(phase * 0.8f).toFloat() * 2.5f else 0f
             val tailWave = sin(phase * 0.65f).toFloat() * if (mood == Mood.RUN) 7f else 2f
 
-            // Larger, higher rounded parachute with longer suspension lines above the cat.
+            // True rounded parachute dome: deep inflated canopy, radial fabric gores and long lines.
             if (mood == Mood.PARACHUTE && parachuteFrame > 10) {
-                val sway = sin((parachuteFrame - 16) * 0.075f).toFloat() * 5f
+                val sway = sin((parachuteFrame - 16) * 0.075f).toFloat() * 4f
                 canvas.save()
-                canvas.rotate(sway, 75f, 15f)
+                canvas.rotate(sway, 75f, 34f)
                 val canopy = Path().apply {
-                    moveTo(5f, 25f)
-                    cubicTo(10f, -27f, 140f, -27f, 145f, 25f)
-                    cubicTo(112f, 9f, 38f, 9f, 5f, 25f)
+                    moveTo(5f, 58f)
+                    cubicTo(8f, 27f, 27f, 3f, 75f, 2f)
+                    cubicTo(123f, 3f, 142f, 27f, 145f, 58f)
+                    cubicTo(126f, 65f, 105f, 62f, 75f, 60f)
+                    cubicTo(45f, 62f, 24f, 65f, 5f, 58f)
                     close()
                 }
-                canvas.drawPath(canopy, paint(Color.rgb(226, 91, 83)))
-                val canopyPanel = Path().apply {
-                    moveTo(75f, -17f)
-                    cubicTo(91f, -4f, 103f, 8f, 112f, 17f)
-                    lineTo(75f, 25f)
+                canvas.drawPath(canopy, paint(Color.rgb(218, 73, 66)))
+                // Alternating curved gores make the canopy read as a fabric parachute, not a flat umbrella.
+                val panels = listOf(
+                    Path().apply { moveTo(75f, 2f); cubicTo(52f, 8f, 34f, 29f, 25f, 63f); lineTo(48f, 61f); cubicTo(56f, 31f, 66f, 12f, 75f, 2f); close() },
+                    Path().apply { moveTo(75f, 2f); cubicTo(84f, 13f, 94f, 34f, 102f, 62f); lineTo(125f, 63f); cubicTo(116f, 29f, 98f, 8f, 75f, 2f); close() }
+                )
+                canvas.drawPath(panels[0], paint(Color.rgb(255, 183, 91)))
+                canvas.drawPath(panels[1], paint(Color.rgb(246, 139, 73)))
+                // Subtle center highlight suggests a rounded, air-filled crown.
+                val highlight = Path().apply {
+                    moveTo(75f, 5f)
+                    cubicTo(92f, 12f, 105f, 31f, 111f, 51f)
+                    cubicTo(94f, 43f, 83f, 30f, 75f, 5f)
                     close()
                 }
-                canvas.drawPath(canopyPanel, paint(Color.rgb(255, 190, 112)))
-                canvas.drawPath(canopy, paint(Color.rgb(126, 62, 55), Paint.Style.STROKE, 1.8f))
-                val ropes = paint(Color.rgb(235, 224, 202), Paint.Style.STROKE, 1.5f)
-                canvas.drawLine(15f, 22f, 55f, 91f, ropes)
-                canvas.drawLine(135f, 22f, 98f, 91f, ropes)
-                canvas.drawLine(48f, 15f, 70f, 94f, ropes)
-                canvas.drawLine(102f, 15f, 83f, 94f, ropes)
+                canvas.drawPath(highlight, paint(Color.argb(75, 255, 238, 204)))
+                canvas.drawPath(canopy, paint(Color.rgb(126, 62, 55), Paint.Style.STROKE, 2f))
+                val ropes = paint(Color.rgb(248, 239, 218), Paint.Style.STROKE, 1.6f)
+                canvas.drawLine(12f, 58f, 53f, 132f, ropes)
+                canvas.drawLine(138f, 58f, 100f, 132f, ropes)
+                canvas.drawLine(42f, 62f, 70f, 135f, ropes)
+                canvas.drawLine(108f, 62f, 83f, 135f, ropes)
                 canvas.restore()
             }
 
