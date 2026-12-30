@@ -19,6 +19,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import kotlin.math.abs
+import kotlin.math.sin
 import kotlin.random.Random
 
 class PetOverlayService : Service() {
@@ -126,6 +127,12 @@ class PetOverlayService : Service() {
         private var direction = 1
         private var frame = 0
         private var verticalDirection = 1
+        private var posX = 25f
+        private var posY = 260f
+        private var velocityX = 0f
+        private var velocityY = 0f
+        private var initializedPosition = false
+        private var turnPause = 0
         private var mood = Mood.RUN
         private var moodTicks = 0
         private var jump = 0f
@@ -142,46 +149,73 @@ class PetOverlayService : Service() {
         private val tick = object : Runnable {
             override fun run() {
                 frame++
+                if (!initializedPosition) {
+                    layoutParamsRef?.let { posX = it.x.toFloat(); posY = it.y.toFloat() }
+                    initializedPosition = true
+                }
                 if (moodTicks > 0) moodTicks--
                 if (heartTicks > 0) heartTicks--
-                if (jump > 0f) jump = (jump - 1.8f).coerceAtLeast(0f)
+                jump *= 0.82f
+                if (jump < 0.25f) jump = 0f
+
                 if (moodTicks == 0) {
-                    mood = if (Random.nextInt(100) < 20) {
+                    mood = if (Random.nextInt(100) < 24) {
                         when (Random.nextInt(3)) {
                             0 -> Mood.WASH
                             1 -> Mood.IDLE
                             else -> Mood.SLEEP
                         }
                     } else Mood.RUN
-                    moodTicks = if (mood == Mood.RUN) Random.nextInt(35, 100) else Random.nextInt(20, 42)
+                    moodTicks = if (mood == Mood.RUN) Random.nextInt(100, 220) else Random.nextInt(55, 110)
                 }
-                if (mood == Mood.RUN && frame % 2 == 0) movePet()
-                if (frame % 83 == 0) blink = 5
+
+                movePetSmoothly()
+                if (frame % 170 == 0) blink = 8
                 if (blink > 0) blink--
                 invalidate()
-                handler.postDelayed(this, 40L)
+                handler.postDelayed(this, 16L)
             }
         }
 
         fun begin() { handler.post(tick) }
         fun end() { handler.removeCallbacksAndMessages(null) }
 
-        private fun movePet() {
+        private fun movePetSmoothly() {
             val p = layoutParamsRef ?: return
             val metrics = resources.displayMetrics
-            val maxX = (metrics.widthPixels - PET_W).coerceAtLeast(0)
-            val maxY = (metrics.heightPixels - PET_H).coerceAtLeast(0)
-            p.x += direction * 7
-            p.y += verticalDirection * 2
-            if (p.x < 0 || p.x > maxX) {
-                direction *= -1
-                p.x = p.x.coerceIn(0, maxX)
+            val maxX = (metrics.widthPixels - PET_W).coerceAtLeast(0).toFloat()
+            val maxY = (metrics.heightPixels - PET_H).coerceAtLeast(30).toFloat()
+
+            if (mood == Mood.RUN) {
+                if (turnPause > 0) turnPause--
+                val targetSpeed = if (turnPause > 0) 0f else direction * 3.2f
+                velocityX += (targetSpeed - velocityX) * 0.075f
+                val targetVertical = verticalDirection * 0.65f
+                velocityY += (targetVertical - velocityY) * 0.035f
+                if (Random.nextInt(1000) < 5 && turnPause == 0) {
+                    verticalDirection *= -1
+                }
+            } else {
+                velocityX *= 0.91f
+                velocityY *= 0.88f
             }
-            if (p.y < 30 || p.y > maxY) {
+
+            posX += velocityX
+            posY += velocityY
+            if (posX < 0f || posX > maxX) {
+                posX = posX.coerceIn(0f, maxX)
+                direction = if (posX <= 0f) 1 else -1
+                velocityX *= 0.35f
+                turnPause = 10
+            }
+            if (posY < 30f || posY > maxY) {
+                posY = posY.coerceIn(30f, maxY)
                 verticalDirection *= -1
-                p.y = p.y.coerceIn(30, maxY)
+                velocityY *= 0.4f
             }
-            if (Random.nextInt(100) < 2) verticalDirection *= -1
+
+            p.x = posX.toInt()
+            p.y = posY.toInt()
             runCatching { windowManager.updateViewLayout(this, p) }
         }
 
@@ -226,11 +260,12 @@ class PetOverlayService : Service() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
+            val phase = frame * 0.16f
             val bob = when (mood) {
-                Mood.RUN -> if (frame % 8 < 4) 5f else 0f
-                Mood.PLAY -> -jump * 0.45f
-                Mood.SLEEP -> 2f
-                else -> 0f
+                Mood.RUN -> (sin(phase.toDouble()).toFloat() + 1f) * 2.8f
+                Mood.PLAY -> -jump * 0.45f + sin(phase.toDouble()).toFloat() * 1.5f
+                Mood.SLEEP -> 2f + sin(phase * 0.35f).toFloat() * 1.8f
+                else -> sin(phase * 0.45f).toFloat() * 0.8f
             }
             val y = bob - jump
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -263,7 +298,7 @@ class PetOverlayService : Service() {
             // Plump body and little paws.
             canvas.drawOval(RectF(27f, 69f, 116f, 132f), fur)
             canvas.drawOval(RectF(37f, 98f, 108f, 132f), cream)
-            val gait = if (mood == Mood.RUN && frame % 10 < 5) 5f else -2f
+            val gait = if (mood == Mood.RUN) sin(phase.toDouble()).toFloat() * 5f else -1f
             canvas.drawOval(RectF(36f, 111f + gait, 61f, 136f + gait), cream)
             canvas.drawOval(RectF(83f, 111f - gait, 108f, 136f - gait), cream)
             canvas.drawLine(47f, 124f + gait, 47f, 131f + gait, paint(coatShadow, Paint.Style.STROKE, 1.5f))
