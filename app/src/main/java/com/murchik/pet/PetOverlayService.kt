@@ -116,7 +116,7 @@ class PetOverlayService : Service() {
         super.onDestroy()
     }
 
-    private enum class Mood { RUN, IDLE, PLAY, WASH, SLEEP, EAT }
+    private enum class Mood { RUN, IDLE, PLAY, WASH, SLEEP, EAT, SIT, LIE, ROLL, STRETCH }
 
     inner class PetView : View(this@PetOverlayService) {
         var layoutParamsRef: WindowManager.LayoutParams? = null
@@ -168,13 +168,17 @@ class PetOverlayService : Service() {
                     moodTicks = bowlTicks
                 } else if (moodTicks == 0) {
                     mood = if (Random.nextInt(100) < 24) {
-                        when (Random.nextInt(3)) {
+                        when (Random.nextInt(7)) {
                             0 -> Mood.WASH
                             1 -> Mood.IDLE
-                            else -> Mood.SLEEP
+                            2 -> Mood.SLEEP
+                            3 -> Mood.SIT
+                            4 -> Mood.LIE
+                            5 -> Mood.ROLL
+                            else -> Mood.STRETCH
                         }
                     } else Mood.RUN
-                    moodTicks = if (mood == Mood.RUN) Random.nextInt(100, 220) else Random.nextInt(55, 110)
+                    moodTicks = if (mood == Mood.RUN) Random.nextInt(100, 220) else Random.nextInt(90, 190)
                 }
 
                 movePetSmoothly()
@@ -308,6 +312,10 @@ class PetOverlayService : Service() {
                 Mood.PLAY -> -jump * 0.35f + sin(phase.toDouble()).toFloat()
                 Mood.SLEEP -> 1.5f + sin(phase * 0.3f).toFloat()
                 Mood.EAT -> 2.5f + sin(phase * 0.8f).toFloat()
+                Mood.SIT -> sin(phase * 0.18f).toFloat() * 1.8f
+                Mood.LIE -> sin(phase * 0.35f).toFloat() * 1.2f
+                Mood.ROLL -> sin(phase * 0.12f).toFloat() * 2f
+                Mood.STRETCH -> sin(phase * 0.25f).toFloat() * 1.5f
                 else -> 0f
             }
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -328,6 +336,73 @@ class PetOverlayService : Service() {
             val cream = paint(coatLight)
             val fur = paint(coat)
             val line = paint(brown, Paint.Style.STROKE, 2.2f)
+
+            // Special relaxed poses have distinct silhouettes and small natural movements.
+            if (mood == Mood.SIT || mood == Mood.LIE || mood == Mood.ROLL || mood == Mood.STRETCH) {
+                canvas.save()
+                val wiggle = sin(phase * 0.9f).toFloat()
+                if (mood == Mood.SIT) {
+                    // Sitting on hind legs and looking around.
+                    canvas.drawOval(RectF(44f, 85f, 112f, 123f), paint(coatShadow))
+                    canvas.drawOval(RectF(55f, 47f, 105f, 111f), fur)
+                    canvas.drawOval(RectF(68f, 75f, 101f, 108f), cream)
+                    canvas.drawCircle(91f, 48f, 27f, fur)
+                    val ears = Path().apply {
+                        moveTo(69f, 32f); lineTo(70f, 8f); lineTo(85f, 29f)
+                        moveTo(94f, 29f); lineTo(112f, 8f); lineTo(111f, 35f)
+                    }
+                    canvas.drawPath(ears, paint(coat))
+                    canvas.drawCircle(82f + wiggle * 2f, 47f, 3.5f, eye)
+                    canvas.drawCircle(101f + wiggle * 2f, 47f, 3.5f, eye)
+                    canvas.drawCircle(92f + wiggle * 2f, 57f, 3f, pink)
+                    canvas.drawLine(65f, 112f, 50f, 125f, line)
+                    canvas.drawLine(99f, 112f, 116f, 124f, line)
+                    canvas.drawLine(79f, 105f, 76f, 124f, paint(coatShadow, Paint.Style.STROKE, 9f))
+                } else if (mood == Mood.LIE) {
+                    // Side resting pose with a gentle breathing motion and paw twitch.
+                    canvas.drawOval(RectF(24f, 78f, 126f, 120f), fur)
+                    canvas.drawOval(RectF(45f, 91f, 112f, 117f), cream)
+                    canvas.drawCircle(119f, 82f, 27f, fur)
+                    canvas.drawCircle(130f, 83f, 3f, pink)
+                    canvas.drawCircle(126f, 74f, 3f, eye)
+                    canvas.drawOval(RectF(34f, 107f, 53f, 120f + wiggle * 4f), cream)
+                    canvas.drawOval(RectF(73f, 108f, 93f, 121f - wiggle * 4f), cream)
+                    canvas.drawLine(35f, 91f, 12f, 77f, paint(coatShadow, Paint.Style.STROKE, 10f))
+                } else if (mood == Mood.ROLL) {
+                    // Belly-up play with paws waving as the body rocks gently.
+                    canvas.save()
+                    canvas.rotate(wiggle * 13f, 77f, 91f)
+                    canvas.drawOval(RectF(30f, 67f, 119f, 119f), fur)
+                    canvas.drawOval(RectF(49f, 77f, 108f, 113f), cream)
+                    canvas.drawCircle(119f, 78f, 25f, fur)
+                    canvas.drawCircle(128f, 80f, 3f, pink)
+                    canvas.drawCircle(124f, 71f, 3f, eye)
+                    canvas.drawLine(52f, 77f, 38f, 49f + wiggle * 8f, paint(coat, Paint.Style.STROKE, 11f))
+                    canvas.drawLine(89f, 75f, 102f, 45f - wiggle * 8f, paint(coat, Paint.Style.STROKE, 11f))
+                    canvas.drawLine(54f, 111f, 40f, 132f - wiggle * 7f, paint(coatShadow, Paint.Style.STROKE, 10f))
+                    canvas.drawLine(91f, 111f, 108f, 132f + wiggle * 7f, paint(coatShadow, Paint.Style.STROKE, 10f))
+                    canvas.restore()
+                } else {
+                    // Long stretch with front paws reaching forward.
+                    canvas.drawOval(RectF(28f, 79f, 112f, 116f), fur)
+                    canvas.drawCircle(119f, 73f, 25f, fur)
+                    canvas.drawCircle(130f, 76f, 3f, pink)
+                    canvas.drawCircle(124f, 66f, 3f, eye)
+                    canvas.drawLine(102f, 92f, 143f, 111f + wiggle * 3f, paint(coat, Paint.Style.STROKE, 10f))
+                    canvas.drawLine(99f, 98f, 139f, 123f - wiggle * 3f, paint(coat, Paint.Style.STROKE, 10f))
+                    canvas.drawLine(39f, 103f, 23f, 119f, paint(coatShadow, Paint.Style.STROKE, 10f))
+                    canvas.drawLine(59f, 106f, 47f, 125f, paint(coatShadow, Paint.Style.STROKE, 10f))
+                }
+                canvas.restore()
+                if (heartTicks > 0) {
+                    val heart = Path().apply {
+                        moveTo(115f, 20f); cubicTo(101f, 7f, 95f, 25f, 115f, 41f)
+                        cubicTo(135f, 25f, 129f, 7f, 115f, 20f); close()
+                    }
+                    canvas.drawPath(heart, paint(Color.rgb(238, 111, 139)))
+                }
+                return
+            }
 
             canvas.save()
             if (direction < 0) canvas.scale(-1f, 1f, width / 2f, height / 2f)
