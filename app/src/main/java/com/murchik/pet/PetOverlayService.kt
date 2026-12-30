@@ -116,7 +116,7 @@ class PetOverlayService : Service() {
         super.onDestroy()
     }
 
-    private enum class Mood { RUN, IDLE, PLAY, WASH, SLEEP, EAT, SIT, LIE, ROLL, STRETCH }
+    private enum class Mood { RUN, IDLE, PLAY, WASH, SLEEP, EAT, SIT, LIE, ROLL, STRETCH, PARACHUTE }
 
     inner class PetView : View(this@PetOverlayService) {
         var layoutParamsRef: WindowManager.LayoutParams? = null
@@ -149,6 +149,8 @@ class PetOverlayService : Service() {
         private var isDragging = false
         private var lastTapTime = 0L
         private var bowlTicks = 0
+        private var parachuteFrame = 0
+        private var parachuteOriginX = 0f
 
         private val tick = object : Runnable {
             override fun run() {
@@ -167,7 +169,11 @@ class PetOverlayService : Service() {
                     mood = Mood.EAT
                     moodTicks = bowlTicks
                 } else if (moodTicks == 0) {
-                    mood = if (Random.nextInt(100) < 24) {
+                    mood = if (Random.nextInt(100) < 8) {
+                        parachuteFrame = 0
+                        parachuteOriginX = posX
+                        Mood.PARACHUTE
+                    } else if (Random.nextInt(100) < 24) {
                         when (Random.nextInt(7)) {
                             0 -> Mood.WASH
                             1 -> Mood.IDLE
@@ -178,7 +184,11 @@ class PetOverlayService : Service() {
                             else -> Mood.STRETCH
                         }
                     } else Mood.RUN
-                    moodTicks = if (mood == Mood.RUN) Random.nextInt(100, 220) else Random.nextInt(90, 190)
+                    moodTicks = when (mood) {
+                        Mood.RUN -> Random.nextInt(100, 220)
+                        Mood.PARACHUTE -> 190
+                        else -> Random.nextInt(90, 190)
+                    }
                 }
 
                 movePetSmoothly()
@@ -199,7 +209,27 @@ class PetOverlayService : Service() {
             val maxX = (metrics.widthPixels - PET_W).coerceAtLeast(0).toFloat()
             val maxY = (metrics.heightPixels - PET_H).coerceAtLeast(30).toFloat()
 
-            if (mood == Mood.RUN) {
+            if (mood == Mood.PARACHUTE) {
+                parachuteFrame++
+                // Hop upward, open the canopy, then glide down with a soft side-to-side sway.
+                if (parachuteFrame <= 16) {
+                    posY -= 3.8f
+                    posX += direction * 0.35f
+                } else {
+                    val glide = (parachuteFrame - 16).toFloat()
+                    posY += 1.35f
+                    posX = parachuteOriginX + sin(glide * 0.075f) * 24f
+                }
+                posX = posX.coerceIn(0f, maxX)
+                if (posY >= maxY || parachuteFrame >= 190) {
+                    posY = posY.coerceIn(30f, maxY)
+                    mood = Mood.RUN
+                    moodTicks = Random.nextInt(110, 210)
+                    velocityX = direction * 1.4f
+                    velocityY = 0f
+                    parachuteFrame = 0
+                }
+            } else if (mood == Mood.RUN) {
                 if (turnPause > 0) turnPause--
                 val targetSpeed = if (turnPause > 0) 0f else direction * 3.2f
                 velocityX += (targetSpeed - velocityX) * 0.075f
@@ -418,8 +448,33 @@ class PetOverlayService : Service() {
             val white = paint(Color.rgb(255, 250, 239))
             val iris = paint(Color.rgb(91, 137, 91))
             val nose = paint(Color.rgb(211, 125, 132))
-            val stride = if (mood == Mood.RUN) sin(phase.toDouble()).toFloat() * 9f else 0f
+            val stride = if (mood == Mood.RUN) sin(phase.toDouble()).toFloat() * 9f else if (mood == Mood.PARACHUTE) sin(phase * 0.8f).toFloat() * 2.5f else 0f
             val tailWave = sin(phase * 0.65f).toFloat() * if (mood == Mood.RUN) 7f else 2f
+
+            // Open canopy, thin suspension lines and harness during the glide.
+            if (mood == Mood.PARACHUTE && parachuteFrame > 10) {
+                val sway = sin((parachuteFrame - 16) * 0.075f).toFloat() * 5f
+                canvas.save()
+                canvas.rotate(sway, 75f, 35f)
+                val canopy = Path().apply {
+                    moveTo(18f, 31f)
+                    cubicTo(23f, -2f, 127f, -2f, 132f, 31f)
+                    cubicTo(105f, 19f, 45f, 19f, 18f, 31f)
+                    close()
+                }
+                canvas.drawPath(canopy, paint(Color.rgb(226, 91, 83)))
+                val canopyPanel = Path().apply {
+                    moveTo(75f, 4f); lineTo(75f, 27f); lineTo(47f, 25f); close()
+                }
+                canvas.drawPath(canopyPanel, paint(Color.rgb(255, 190, 112)))
+                canvas.drawPath(canopy, paint(Color.rgb(126, 62, 55), Paint.Style.STROKE, 1.8f))
+                val ropes = paint(Color.rgb(235, 224, 202), Paint.Style.STROKE, 1.5f)
+                canvas.drawLine(28f, 28f, 62f, 63f, ropes)
+                canvas.drawLine(122f, 28f, 105f, 63f, ropes)
+                canvas.drawLine(53f, 25f, 76f, 66f, ropes)
+                canvas.drawLine(98f, 25f, 88f, 66f, ropes)
+                canvas.restore()
+            }
 
             // Soft ground shadow gives the little cat some visual weight.
             canvas.drawOval(RectF(20f, 126f, 127f, 137f), paint(Color.argb(42, 0, 0, 0)))
