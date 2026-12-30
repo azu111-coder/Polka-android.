@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -115,7 +116,7 @@ class PetOverlayService : Service() {
         super.onDestroy()
     }
 
-    private enum class Mood { RUN, IDLE, PLAY, WASH, SLEEP }
+    private enum class Mood { RUN, IDLE, PLAY, WASH, SLEEP, EAT }
 
     inner class PetView : View(this@PetOverlayService) {
         var layoutParamsRef: WindowManager.LayoutParams? = null
@@ -145,6 +146,9 @@ class PetOverlayService : Service() {
         private var startWindowX = 0
         private var startWindowY = 0
         private var dragged = false
+        private var isDragging = false
+        private var lastTapTime = 0L
+        private var bowlTicks = 0
 
         private val tick = object : Runnable {
             override fun run() {
@@ -155,10 +159,14 @@ class PetOverlayService : Service() {
                 }
                 if (moodTicks > 0) moodTicks--
                 if (heartTicks > 0) heartTicks--
+                if (bowlTicks > 0) bowlTicks--
                 jump *= 0.82f
                 if (jump < 0.25f) jump = 0f
 
-                if (moodTicks == 0) {
+                if (bowlTicks > 0) {
+                    mood = Mood.EAT
+                    moodTicks = bowlTicks
+                } else if (moodTicks == 0) {
                     mood = if (Random.nextInt(100) < 24) {
                         when (Random.nextInt(3)) {
                             0 -> Mood.WASH
@@ -181,6 +189,7 @@ class PetOverlayService : Service() {
         fun end() { handler.removeCallbacksAndMessages(null) }
 
         private fun movePetSmoothly() {
+            if (isDragging) return
             val p = layoutParamsRef ?: return
             val metrics = resources.displayMetrics
             val maxX = (metrics.widthPixels - PET_W).coerceAtLeast(0).toFloat()
@@ -220,6 +229,16 @@ class PetOverlayService : Service() {
             runCatching { windowManager.updateViewLayout(this, p) }
         }
 
+        private fun feedCat() {
+            bowlTicks = 240
+            mood = Mood.EAT
+            moodTicks = bowlTicks
+            velocityX = 0f
+            velocityY = 0f
+            heartTicks = 24
+            invalidate()
+        }
+
         private fun reactToTap() {
             mood = Mood.PLAY
             moodTicks = 42
@@ -238,6 +257,7 @@ class PetOverlayService : Service() {
                     startWindowX = p.x
                     startWindowY = p.y
                     dragged = false
+                    isDragging = true
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -247,12 +267,33 @@ class PetOverlayService : Service() {
                     if (dragged) {
                         p.x = (startWindowX + dx.toInt()).coerceIn(0, (resources.displayMetrics.widthPixels - PET_W).coerceAtLeast(0))
                         p.y = (startWindowY + dy.toInt()).coerceIn(0, (resources.displayMetrics.heightPixels - PET_H).coerceAtLeast(0))
+                        posX = p.x.toFloat()
+                        posY = p.y.toFloat()
+                        velocityX = 0f
+                        velocityY = 0f
                         runCatching { windowManager.updateViewLayout(this, p) }
                     }
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!dragged) reactToTap()
+                    isDragging = false
+                    if (!dragged) {
+                        val now = SystemClock.uptimeMillis()
+                        if (now - lastTapTime <= 350L) {
+                            feedCat()
+                            lastTapTime = 0L
+                        } else {
+                            lastTapTime = now
+                            reactToTap()
+                        }
+                    } else {
+                        posX = p.x.toFloat()
+                        posY = p.y.toFloat()
+                        velocityX = 0f
+                        velocityY = 0f
+                        mood = Mood.IDLE
+                        moodTicks = 45
+                    }
                     return true
                 }
             }
@@ -266,6 +307,7 @@ class PetOverlayService : Service() {
                 Mood.RUN -> sin(phase.toDouble()).toFloat() * 1.8f
                 Mood.PLAY -> -jump * 0.35f + sin(phase.toDouble()).toFloat()
                 Mood.SLEEP -> 1.5f + sin(phase * 0.3f).toFloat()
+                Mood.EAT -> 2.5f + sin(phase * 0.8f).toFloat()
                 else -> 0f
             }
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -368,6 +410,16 @@ class PetOverlayService : Service() {
                 val pawY = if (mood == Mood.PLAY) 78f - (frame % 12) else 70f
                 canvas.drawLine(102f, 91f, 110f, pawY, paint(coat, Paint.Style.STROKE, 9f))
                 canvas.drawCircle(110f, pawY, 6f, cream)
+            }
+            if (mood == Mood.EAT && bowlTicks > 0) {
+                // A small food bowl appears by Murchik's front paws while he eats.
+                val bowl = paint(Color.rgb(205, 112, 82))
+                val rim = paint(Color.rgb(244, 205, 157))
+                canvas.drawOval(RectF(105f, 105f, 145f, 124f), bowl)
+                canvas.drawOval(RectF(108f, 103f, 142f, 115f), rim)
+                canvas.drawOval(RectF(113f, 105f, 137f, 112f), paint(Color.rgb(126, 78, 48)))
+                canvas.drawCircle(120f, 107f, 2.5f, paint(Color.rgb(218, 166, 83)))
+                canvas.drawCircle(130f, 108f, 2.5f, paint(Color.rgb(218, 166, 83)))
             }
             if (heartTicks > 0) {
                 val heart = Path().apply {
