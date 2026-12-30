@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,14 +22,17 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
+    private var overlayPermissionGranted by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        overlayPermissionGranted = Settings.canDrawOverlays(this)
         setContent {
             val bg = Color(0xFF171714)
             val panel = Color(0xFF25251F)
             val cream = Color(0xFFF2E8D5)
             var running by remember { mutableStateOf(false) }
-            var overlayAllowed by remember { mutableStateOf(Settings.canDrawOverlays(this)) }
+            val overlayAllowed = overlayPermissionGranted
             MaterialTheme(colorScheme = darkColorScheme(
                 background = bg, surface = panel, primary = Color(0xFFD9A66F),
                 onBackground = cream, onSurface = cream
@@ -95,6 +99,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Permission is re-read when returning from Android settings.
+        overlayPermissionGranted = Settings.canDrawOverlays(this)
     }
 }
