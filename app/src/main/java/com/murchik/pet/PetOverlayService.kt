@@ -455,41 +455,45 @@ class PetOverlayService : Service() {
             val stride = if (mood == Mood.RUN) sin(phase.toDouble()).toFloat() * 9f else if (mood == Mood.PARACHUTE) sin(phase * 0.8f).toFloat() * 2.5f else 0f
             val tailWave = sin(phase * 0.65f).toFloat() * if (mood == Mood.RUN) 7f else 2f
 
-            // True rounded parachute dome: deep inflated canopy, radial fabric gores and long lines.
+            // Inflated dome stays clearly above the cat; suspension lines are drawn again
+            // over the cat below so they visibly attach to a small shoulder harness.
             if (mood == Mood.PARACHUTE && parachuteFrame > 10) {
-                val sway = sin((parachuteFrame - 16) * 0.075f).toFloat() * 4f
+                val sway = sin((parachuteFrame - 16) * 0.075f).toFloat() * 3f
                 canvas.save()
-                canvas.rotate(sway, 75f, 34f)
+                canvas.rotate(sway, 75f, -23f)
                 val canopy = Path().apply {
-                    moveTo(5f, 58f)
-                    cubicTo(8f, 27f, 27f, 3f, 75f, 2f)
-                    cubicTo(123f, 3f, 142f, 27f, 145f, 58f)
-                    cubicTo(126f, 65f, 105f, 62f, 75f, 60f)
-                    cubicTo(45f, 62f, 24f, 65f, 5f, 58f)
+                    moveTo(7f, 9f)
+                    cubicTo(10f, -23f, 29f, -48f, 75f, -50f)
+                    cubicTo(121f, -48f, 140f, -23f, 143f, 9f)
+                    cubicTo(124f, 17f, 103f, 15f, 75f, 13f)
+                    cubicTo(47f, 15f, 26f, 17f, 7f, 9f)
                     close()
                 }
                 canvas.drawPath(canopy, paint(Color.rgb(218, 73, 66)))
-                // Alternating curved gores make the canopy read as a fabric parachute, not a flat umbrella.
-                val panels = listOf(
-                    Path().apply { moveTo(75f, 2f); cubicTo(52f, 8f, 34f, 29f, 25f, 63f); lineTo(48f, 61f); cubicTo(56f, 31f, 66f, 12f, 75f, 2f); close() },
-                    Path().apply { moveTo(75f, 2f); cubicTo(84f, 13f, 94f, 34f, 102f, 62f); lineTo(125f, 63f); cubicTo(116f, 29f, 98f, 8f, 75f, 2f); close() }
-                )
-                canvas.drawPath(panels[0], paint(Color.rgb(255, 183, 91)))
-                canvas.drawPath(panels[1], paint(Color.rgb(246, 139, 73)))
-                // Subtle center highlight suggests a rounded, air-filled crown.
+                val leftPanel = Path().apply {
+                    moveTo(75f, -50f)
+                    cubicTo(52f, -40f, 34f, -15f, 25f, 13f)
+                    lineTo(48f, 14f)
+                    cubicTo(56f, -17f, 66f, -39f, 75f, -50f)
+                    close()
+                }
+                val rightPanel = Path().apply {
+                    moveTo(75f, -50f)
+                    cubicTo(84f, -39f, 94f, -17f, 102f, 14f)
+                    lineTo(125f, 13f)
+                    cubicTo(116f, -15f, 98f, -40f, 75f, -50f)
+                    close()
+                }
+                canvas.drawPath(leftPanel, paint(Color.rgb(255, 183, 91)))
+                canvas.drawPath(rightPanel, paint(Color.rgb(246, 139, 73)))
                 val highlight = Path().apply {
-                    moveTo(75f, 5f)
-                    cubicTo(92f, 12f, 105f, 31f, 111f, 51f)
-                    cubicTo(94f, 43f, 83f, 30f, 75f, 5f)
+                    moveTo(75f, -46f)
+                    cubicTo(91f, -34f, 105f, -13f, 111f, 4f)
+                    cubicTo(94f, -4f, 83f, -20f, 75f, -46f)
                     close()
                 }
                 canvas.drawPath(highlight, paint(Color.argb(75, 255, 238, 204)))
                 canvas.drawPath(canopy, paint(Color.rgb(126, 62, 55), Paint.Style.STROKE, 2f))
-                val ropes = paint(Color.rgb(248, 239, 218), Paint.Style.STROKE, 1.6f)
-                canvas.drawLine(12f, 58f, 53f, 132f, ropes)
-                canvas.drawLine(138f, 58f, 100f, 132f, ropes)
-                canvas.drawLine(42f, 62f, 70f, 135f, ropes)
-                canvas.drawLine(108f, 62f, 83f, 135f, ropes)
                 canvas.restore()
             }
 
@@ -608,6 +612,20 @@ class PetOverlayService : Service() {
                 val pawY = if (mood == Mood.PLAY) 65f + sin(phase * 2f).toFloat() * 5f else 70f
                 canvas.drawLine(99f, 99f, 103f, pawY, paint(Color.rgb(224, 166, 105), Paint.Style.STROKE, 10f))
                 canvas.drawCircle(103f, pawY, 6f, furLight)
+            }
+
+            // Four suspension lines sit in front of the body and meet a visible shoulder harness.
+            if (mood == Mood.PARACHUTE && parachuteFrame > 10) {
+                val sway = sin((parachuteFrame - 16) * 0.075f).toFloat() * 3f
+                val ropes = paint(Color.rgb(248, 239, 218), Paint.Style.STROKE, 1.8f)
+                canvas.drawLine(13f + sway, 9f, 69f, 83f, ropes)
+                canvas.drawLine(137f + sway, 9f, 91f, 83f, ropes)
+                canvas.drawLine(43f + sway, 14f, 74f, 86f, ropes)
+                canvas.drawLine(107f + sway, 14f, 86f, 86f, ropes)
+                val harness = paint(Color.rgb(80, 65, 53), Paint.Style.STROKE, 3f)
+                canvas.drawArc(RectF(66f, 78f, 94f, 101f), 5f, 170f, false, harness)
+                canvas.drawCircle(69f, 83f, 3f, paint(Color.rgb(244, 205, 157)))
+                canvas.drawCircle(91f, 83f, 3f, paint(Color.rgb(244, 205, 157)))
             }
 
             // Food bowl during the feeding animation.
