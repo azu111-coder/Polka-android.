@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
                             Column(Modifier.padding(18.dp)) {
                                 Text("Как это работает", fontWeight = FontWeight.Bold, color = cream)
                                 Spacer(Modifier.height(8.dp))
-                                Text("Котик бегает поверх приложений, иногда останавливается и отдыхает. Его можно схватить пальцем и перенести в любое место.",
+                                Text("Котик бегает по экрану, иногда умывается и засыпает. Нажми на него — он подпрыгнет и покажет сердечко. Его можно перетаскивать пальцем. Остальные нажатия по телефону работают как обычно.",
                                     color = Color(0xFFB7AA96), fontSize = 14.sp, lineHeight = 20.sp)
                             }
                         }
