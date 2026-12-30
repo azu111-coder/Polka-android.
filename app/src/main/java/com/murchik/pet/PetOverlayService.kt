@@ -190,10 +190,11 @@ class PetOverlayService : Service() {
                 if (turnPause > 0) turnPause--
                 val targetSpeed = if (turnPause > 0) 0f else direction * 3.2f
                 velocityX += (targetSpeed - velocityX) * 0.075f
-                val targetVertical = verticalDirection * 0.65f
-                velocityY += (targetVertical - velocityY) * 0.035f
-                if (Random.nextInt(1000) < 5 && turnPause == 0) {
-                    verticalDirection *= -1
+                // Explore the full screen instead of staying near the starting height.
+                val targetVertical = verticalDirection * 2.25f
+                velocityY += (targetVertical - velocityY) * 0.055f
+                if (Random.nextInt(100) < 3 && turnPause == 0) {
+                    verticalDirection = if (Random.nextBoolean()) 1 else -1
                 }
             } else {
                 velocityX *= 0.91f
@@ -306,28 +307,30 @@ class PetOverlayService : Service() {
 
             // Rounded ears: curved silhouettes, never sharp triangles.
             val ears = Path().apply {
-                moveTo(25f, 52f); cubicTo(19f, 32f, 25f, 14f, 39f, 20f)
-                cubicTo(48f, 24f, 50f, 35f, 53f, 39f)
-                cubicTo(62f, 35f, 69f, 22f, 82f, 21f)
-                cubicTo(99f, 19f, 106f, 37f, 101f, 55f)
+                // Two clearly pointed feline ears with softly curved outer edges.
+                moveTo(29f, 48f)
+                cubicTo(25f, 35f, 18f, 13f, 27f, 10f)
+                cubicTo(36f, 7f, 47f, 29f, 51f, 38f)
+                cubicTo(59f, 34f, 70f, 10f, 81f, 10f)
+                cubicTo(94f, 10f, 101f, 34f, 98f, 49f)
                 close()
             }
             canvas.drawPath(ears, fur)
             val earLeft = Path().apply {
-                moveTo(30f, 39f); cubicTo(29f, 27f, 34f, 24f, 40f, 29f)
-                cubicTo(44f, 32f, 45f, 38f, 46f, 43f); close()
+                moveTo(28f, 36f); cubicTo(27f, 26f, 25f, 18f, 29f, 18f)
+                cubicTo(35f, 20f, 42f, 32f, 44f, 40f); close()
             }
             val earRight = Path().apply {
-                moveTo(81f, 43f); cubicTo(84f, 32f, 91f, 26f, 97f, 32f)
-                cubicTo(100f, 37f, 98f, 44f, 96f, 49f); close()
+                moveTo(78f, 40f); cubicTo(83f, 29f, 91f, 18f, 95f, 19f)
+                cubicTo(99f, 23f, 94f, 36f, 93f, 43f); close()
             }
             canvas.drawPath(earLeft, paint(innerEar))
             canvas.drawPath(earRight, paint(innerEar))
 
             // Round head with cheek fluff.
-            canvas.drawCircle(64f, 62f, 43f, fur)
-            canvas.drawCircle(32f, 77f, 13f, fur)
-            canvas.drawCircle(96f, 77f, 13f, fur)
+            canvas.drawCircle(64f, 62f, 38f, fur)
+            canvas.drawCircle(34f, 75f, 11f, fur)
+            canvas.drawCircle(94f, 75f, 11f, fur)
             canvas.drawOval(RectF(38f, 72f, 90f, 105f), cream)
 
             // Soft forehead stripes and tiny fur tufts.
