@@ -410,10 +410,10 @@ class PetOverlayService : Service() {
             if (direction < 0) canvas.scale(-1f, 1f, width / 2f, height / 2f)
             canvas.translate(0f, bob - jump * 0.25f)
 
-            val fur = paint(Color.rgb(224, 166, 105))
+            val bodyFur = paint(Color.rgb(224, 166, 105))
             val furLight = paint(Color.rgb(247, 218, 180))
             val furDark = paint(Color.rgb(166, 111, 69))
-            val innerEar = paint(Color.rgb(205, 126, 124))
+            val earPink = paint(Color.rgb(205, 126, 124))
             val ink = paint(Color.rgb(74, 48, 34), Paint.Style.STROKE, 2f)
             val white = paint(Color.rgb(255, 250, 239))
             val iris = paint(Color.rgb(91, 137, 91))
@@ -457,7 +457,7 @@ class PetOverlayService : Service() {
                 cubicTo(38f, 112f, 25f, 99f, 31f, 79f)
                 close()
             }
-            canvas.drawPath(body, fur)
+            canvas.drawPath(body, bodyFur)
             canvas.drawOval(RectF(49f, 88f, 105f, 116f), furLight)
 
             // Near legs are drawn over the body to keep all four paws readable.
@@ -472,27 +472,27 @@ class PetOverlayService : Service() {
 
             // Neck and round head, slightly turned toward the viewer.
             canvas.drawOval(RectF(82f, 59f, 112f, 103f), furLight)
-            canvas.drawCircle(105f, 58f, 31f, fur)
+            canvas.drawCircle(105f, 58f, 31f, bodyFur)
 
-            // Two triangular ears with pink inner fur; rounded bases avoid a fox-like look.
+            // Two triangular ears with pink inner bodyFur; rounded bases avoid a fox-like look.
             val leftEar = Path().apply {
-                moveTo(82f, 43f); quadraticTo(77f, 13f, 96f, 28f)
-                quadraticTo(103f, 35f, 101f, 48f); close()
+                moveTo(82f, 43f); quadTo(77f, 13f, 96f, 28f)
+                quadTo(103f, 35f, 101f, 48f); close()
             }
             val rightEar = Path().apply {
-                moveTo(108f, 43f); quadraticTo(122f, 14f, 130f, 39f)
-                quadraticTo(132f, 49f, 121f, 54f); close()
+                moveTo(108f, 43f); quadTo(122f, 14f, 130f, 39f)
+                quadTo(132f, 49f, 121f, 54f); close()
             }
-            canvas.drawPath(leftEar, fur)
-            canvas.drawPath(rightEar, fur)
+            canvas.drawPath(leftEar, bodyFur)
+            canvas.drawPath(rightEar, bodyFur)
             val leftInner = Path().apply {
                 moveTo(86f, 38f); lineTo(88f, 25f); lineTo(97f, 43f); close()
             }
             val rightInner = Path().apply {
                 moveTo(115f, 43f); lineTo(126f, 27f); lineTo(124f, 47f); close()
             }
-            canvas.drawPath(leftInner, innerEar)
-            canvas.drawPath(rightInner, innerEar)
+            canvas.drawPath(leftInner, earPink)
+            canvas.drawPath(rightInner, earPink)
 
             // Forehead M-mark and cheek tufts.
             val forehead = paint(Color.rgb(166, 111, 69), Paint.Style.STROKE, 2.5f)
