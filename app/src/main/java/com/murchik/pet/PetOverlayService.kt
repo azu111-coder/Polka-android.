@@ -168,10 +168,12 @@ class PetOverlayService : Service() {
                 if (bowlTicks > 0) {
                     mood = Mood.EAT
                     moodTicks = bowlTicks
-                } else if (moodTicks == 0) {
+                } else if (moodTicks == 0 && mood != Mood.PARACHUTE) {
                     mood = if (Random.nextInt(100) < 8) {
                         parachuteFrame = 0
                         parachuteOriginX = posX
+                        velocityX = 0f
+                        velocityY = 0f
                         Mood.PARACHUTE
                     } else if (Random.nextInt(100) < 24) {
                         when (Random.nextInt(7)) {
@@ -186,7 +188,7 @@ class PetOverlayService : Service() {
                     } else Mood.RUN
                     moodTicks = when (mood) {
                         Mood.RUN -> Random.nextInt(100, 220)
-                        Mood.PARACHUTE -> 190
+                        Mood.PARACHUTE -> 420
                         else -> Random.nextInt(90, 190)
                     }
                 }
@@ -221,7 +223,7 @@ class PetOverlayService : Service() {
                     posX = parachuteOriginX + sin(glide * 0.075f) * 24f
                 }
                 posX = posX.coerceIn(0f, maxX)
-                if (posY >= maxY || parachuteFrame >= 190) {
+                if (posY >= maxY || parachuteFrame >= 420) {
                     posY = posY.coerceIn(30f, maxY)
                     mood = Mood.RUN
                     moodTicks = Random.nextInt(110, 210)
