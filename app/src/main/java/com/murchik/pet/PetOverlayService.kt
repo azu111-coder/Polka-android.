@@ -453,28 +453,31 @@ class PetOverlayService : Service() {
             val stride = if (mood == Mood.RUN) sin(phase.toDouble()).toFloat() * 9f else if (mood == Mood.PARACHUTE) sin(phase * 0.8f).toFloat() * 2.5f else 0f
             val tailWave = sin(phase * 0.65f).toFloat() * if (mood == Mood.RUN) 7f else 2f
 
-            // Open canopy, thin suspension lines and harness during the glide.
+            // Larger, higher rounded parachute with longer suspension lines above the cat.
             if (mood == Mood.PARACHUTE && parachuteFrame > 10) {
                 val sway = sin((parachuteFrame - 16) * 0.075f).toFloat() * 5f
                 canvas.save()
-                canvas.rotate(sway, 75f, 35f)
+                canvas.rotate(sway, 75f, 15f)
                 val canopy = Path().apply {
-                    moveTo(18f, 31f)
-                    cubicTo(23f, -2f, 127f, -2f, 132f, 31f)
-                    cubicTo(105f, 19f, 45f, 19f, 18f, 31f)
+                    moveTo(5f, 25f)
+                    cubicTo(10f, -27f, 140f, -27f, 145f, 25f)
+                    cubicTo(112f, 9f, 38f, 9f, 5f, 25f)
                     close()
                 }
                 canvas.drawPath(canopy, paint(Color.rgb(226, 91, 83)))
                 val canopyPanel = Path().apply {
-                    moveTo(75f, 4f); lineTo(75f, 27f); lineTo(47f, 25f); close()
+                    moveTo(75f, -17f)
+                    cubicTo(91f, -4f, 103f, 8f, 112f, 17f)
+                    lineTo(75f, 25f)
+                    close()
                 }
                 canvas.drawPath(canopyPanel, paint(Color.rgb(255, 190, 112)))
                 canvas.drawPath(canopy, paint(Color.rgb(126, 62, 55), Paint.Style.STROKE, 1.8f))
                 val ropes = paint(Color.rgb(235, 224, 202), Paint.Style.STROKE, 1.5f)
-                canvas.drawLine(28f, 28f, 62f, 63f, ropes)
-                canvas.drawLine(122f, 28f, 105f, 63f, ropes)
-                canvas.drawLine(53f, 25f, 76f, 66f, ropes)
-                canvas.drawLine(98f, 25f, 88f, 66f, ropes)
+                canvas.drawLine(15f, 22f, 55f, 91f, ropes)
+                canvas.drawLine(135f, 22f, 98f, 91f, ropes)
+                canvas.drawLine(48f, 15f, 70f, 94f, ropes)
+                canvas.drawLine(102f, 15f, 83f, 94f, ropes)
                 canvas.restore()
             }
 
