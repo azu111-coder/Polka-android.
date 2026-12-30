@@ -404,102 +404,153 @@ class PetOverlayService : Service() {
                 return
             }
 
+            // A compact, unmistakably feline 3/4 view: rounded head, short muzzle,
+            // visible whiskers, striped coat and a high flexible tail.
             canvas.save()
             if (direction < 0) canvas.scale(-1f, 1f, width / 2f, height / 2f)
             canvas.translate(0f, bob - jump * 0.25f)
 
-            // Tail behind the body: long and curved like a cat's tail.
+            val fur = paint(Color.rgb(224, 166, 105))
+            val furLight = paint(Color.rgb(247, 218, 180))
+            val furDark = paint(Color.rgb(166, 111, 69))
+            val innerEar = paint(Color.rgb(205, 126, 124))
+            val ink = paint(Color.rgb(74, 48, 34), Paint.Style.STROKE, 2f)
+            val white = paint(Color.rgb(255, 250, 239))
+            val iris = paint(Color.rgb(91, 137, 91))
+            val nose = paint(Color.rgb(211, 125, 132))
+            val stride = if (mood == Mood.RUN) sin(phase.toDouble()).toFloat() * 9f else 0f
+            val tailWave = sin(phase * 0.65f).toFloat() * if (mood == Mood.RUN) 7f else 2f
+
+            // Soft ground shadow gives the little cat some visual weight.
+            canvas.drawOval(RectF(20f, 126f, 127f, 137f), paint(Color.argb(42, 0, 0, 0)))
+
+            // Tail is raised, thick at the base and tapered at the tip.
             val tail = Path().apply {
-                moveTo(32f, 91f)
-                cubicTo(10f, 85f, 12f, 54f, 25f, 48f)
-                cubicTo(35f, 43f, 38f, 57f, 29f, 65f)
+                moveTo(35f, 91f)
+                cubicTo(14f, 83f, 15f, 55f, 27f, 42f + tailWave)
+                cubicTo(35f, 32f + tailWave, 46f, 40f + tailWave, 39f, 51f + tailWave)
             }
-            canvas.drawPath(tail, paint(coatShadow, Paint.Style.STROKE, 13f))
-            canvas.drawPath(tail, paint(coat, Paint.Style.STROKE, 8f))
+            canvas.drawPath(tail, paint(Color.rgb(190, 130, 78), Paint.Style.STROKE, 15f))
+            canvas.drawPath(tail, paint(Color.rgb(224, 166, 105), Paint.Style.STROKE, 10f))
+            canvas.drawPath(tail, paint(Color.rgb(166, 111, 69), Paint.Style.STROKE, 2f))
 
-            // Four separate legs. Front and rear pairs swing in opposite phases.
-            val stride = if (mood == Mood.RUN) sin(phase.toDouble()).toFloat() * 11f else 0f
-            val rearSwing = stride
-            val frontSwing = -stride
-            fun leg(x: Float, swing: Float, shade: Int) {
-                val legPaint = paint(shade, Paint.Style.STROKE, 10f)
-                val pawPaint = paint(coatLight)
-                val topY = 91f
-                val bottomY = 125f + swing
-                canvas.drawLine(x, topY, x + swing * 0.45f, bottomY - 5f, legPaint)
+            // Far legs swing opposite to the near legs.
+            fun pawLeg(x: Float, swing: Float, color: Int) {
+                val legPaint = paint(color, Paint.Style.STROKE, 10f)
+                canvas.drawLine(x, 91f, x + swing * 0.5f, 121f + swing, legPaint)
                 canvas.drawOval(
-                    RectF(x - 7f + swing * 0.45f, bottomY - 7f, x + 8f + swing * 0.45f, bottomY + 3f),
-                    pawPaint
+                    RectF(x - 7f + swing * 0.5f, 116f + swing, x + 8f + swing * 0.5f, 128f + swing),
+                    furLight
                 )
+                canvas.drawLine(x - 3f + swing * 0.5f, 123f + swing, x + 3f + swing * 0.5f, 123f + swing,
+                    paint(Color.rgb(218, 184, 151), Paint.Style.STROKE, 1f))
             }
+            pawLeg(48f, -stride, Color.rgb(183, 128, 83))
+            pawLeg(91f, stride, Color.rgb(183, 128, 83))
 
-            // Far-side legs first, then the body, then near-side legs for depth.
-            leg(45f, -rearSwing, coatShadow)
-            leg(91f, -frontSwing, coatShadow)
-
-            // Long, low feline body rather than an upright humanoid shape.
-            canvas.drawOval(RectF(27f, 61f, 111f, 111f), fur)
-            canvas.drawOval(RectF(43f, 84f, 105f, 108f), cream)
-
-            leg(55f, rearSwing, coat)
-            leg(101f, frontSwing, coat)
-
-            // Neck and head in side profile, facing right.
-            canvas.drawOval(RectF(83f, 48f, 126f, 91f), fur)
-
-            // Pointed cat ears.
-            val ears = Path().apply {
-                moveTo(91f, 60f)
-                cubicTo(86f, 45f, 87f, 29f, 94f, 31f)
-                cubicTo(101f, 35f, 103f, 47f, 104f, 54f)
-                cubicTo(111f, 44f, 121f, 34f, 126f, 40f)
-                cubicTo(131f, 47f, 124f, 61f, 120f, 66f)
+            // Low, rounded body with a cream chest and belly.
+            val body = Path().apply {
+                moveTo(31f, 79f)
+                cubicTo(36f, 59f, 54f, 55f, 77f, 61f)
+                cubicTo(101f, 62f, 115f, 77f, 111f, 101f)
+                cubicTo(108f, 119f, 87f, 124f, 60f, 117f)
+                cubicTo(38f, 112f, 25f, 99f, 31f, 79f)
                 close()
             }
-            canvas.drawPath(ears, fur)
-            val inner = Path().apply {
-                moveTo(94f, 52f); lineTo(94f, 37f); lineTo(101f, 54f); close()
-                moveTo(115f, 57f); lineTo(124f, 44f); lineTo(120f, 61f); close()
+            canvas.drawPath(body, fur)
+            canvas.drawOval(RectF(49f, 88f, 105f, 116f), furLight)
+
+            // Near legs are drawn over the body to keep all four paws readable.
+            pawLeg(58f, stride, Color.rgb(224, 166, 105))
+            pawLeg(101f, -stride, Color.rgb(224, 166, 105))
+
+            // Three soft tabby stripes on the back.
+            val stripe = paint(Color.rgb(169, 112, 69), Paint.Style.STROKE, 3f)
+            canvas.drawArc(RectF(48f, 57f, 71f, 86f), 205f, 105f, false, stripe)
+            canvas.drawArc(RectF(66f, 56f, 88f, 83f), 205f, 105f, false, stripe)
+            canvas.drawArc(RectF(84f, 61f, 103f, 85f), 205f, 95f, false, stripe)
+
+            // Neck and round head, slightly turned toward the viewer.
+            canvas.drawOval(RectF(82f, 59f, 112f, 103f), furLight)
+            canvas.drawCircle(105f, 58f, 31f, fur)
+
+            // Two triangular ears with pink inner fur; rounded bases avoid a fox-like look.
+            val leftEar = Path().apply {
+                moveTo(82f, 43f); quadraticTo(77f, 13f, 96f, 28f)
+                quadraticTo(103f, 35f, 101f, 48f); close()
             }
-            canvas.drawPath(inner, paint(innerEar))
-
-            // One visible eye and a projecting muzzle make the profile unmistakably feline.
-            canvas.drawCircle(111f, 67f, 5.5f, paint(Color.rgb(255, 250, 239)))
-            if (mood == Mood.SLEEP || blink > 0) {
-                canvas.drawArc(RectF(105f, 65f, 117f, 71f), 5f, 170f, false, line)
-            } else {
-                canvas.drawCircle(113f, 67f, 3.2f, paint(Color.rgb(79, 119, 91)))
-                canvas.drawCircle(114f, 65f, 1.2f, paint(Color.WHITE))
+            val rightEar = Path().apply {
+                moveTo(108f, 43f); quadraticTo(122f, 14f, 130f, 39f)
+                quadraticTo(132f, 49f, 121f, 54f); close()
             }
-            canvas.drawOval(RectF(116f, 73f, 139f, 87f), cream)
-            canvas.drawCircle(137f, 78f, 3f, paint(Color.rgb(213, 133, 133)))
-            canvas.drawArc(RectF(126f, 80f, 139f, 91f), 5f, 95f, false, line)
-            canvas.drawLine(129f, 80f, 145f, 76f, paint(coatShadow, Paint.Style.STROKE, 1.4f))
-            canvas.drawLine(129f, 84f, 145f, 87f, paint(coatShadow, Paint.Style.STROKE, 1.4f))
+            canvas.drawPath(leftEar, fur)
+            canvas.drawPath(rightEar, fur)
+            val leftInner = Path().apply {
+                moveTo(86f, 38f); lineTo(88f, 25f); lineTo(97f, 43f); close()
+            }
+            val rightInner = Path().apply {
+                moveTo(115f, 43f); lineTo(126f, 27f); lineTo(124f, 47f); close()
+            }
+            canvas.drawPath(leftInner, innerEar)
+            canvas.drawPath(rightInner, innerEar)
 
-            // Small forehead stripes.
-            canvas.drawLine(99f, 58f, 103f, 63f, paint(coatShadow, Paint.Style.STROKE, 2f))
-            canvas.drawLine(105f, 54f, 108f, 60f, paint(coatShadow, Paint.Style.STROKE, 2f))
+            // Forehead M-mark and cheek tufts.
+            val forehead = paint(Color.rgb(166, 111, 69), Paint.Style.STROKE, 2.5f)
+            canvas.drawLine(99f, 35f, 105f, 42f, forehead)
+            canvas.drawLine(105f, 42f, 111f, 35f, forehead)
+            canvas.drawLine(83f, 66f, 75f, 72f, paint(Color.rgb(247, 218, 180), Paint.Style.STROKE, 3f))
+            canvas.drawLine(125f, 66f, 133f, 72f, paint(Color.rgb(247, 218, 180), Paint.Style.STROKE, 3f))
 
+            // Big, expressive eyes with green irises and tiny highlights.
+            fun catEye(cx: Float, cy: Float) {
+                canvas.drawOval(RectF(cx - 7f, cy - 9f, cx + 7f, cy + 9f), white)
+                if (mood == Mood.SLEEP || blink > 0) {
+                    canvas.drawArc(RectF(cx - 7f, cy - 2f, cx + 7f, cy + 5f), 5f, 170f, false, ink)
+                } else {
+                    canvas.drawOval(RectF(cx - 3.2f, cy - 6f, cx + 3.2f, cy + 6f), iris)
+                    canvas.drawOval(RectF(cx - 1.5f, cy - 5f, cx + 1.5f, cy + 5f), paint(Color.rgb(35, 40, 30)))
+                    canvas.drawCircle(cx - 1.5f, cy - 3.5f, 1.5f, white)
+                }
+            }
+            catEye(94f, 57f)
+            catEye(116f, 57f)
+
+            // Short muzzle, tiny triangular nose and smile.
+            canvas.drawOval(RectF(91f, 69f, 119f, 88f), furLight)
+            canvas.drawCircle(105f, 75f, 3.5f, nose)
+            canvas.drawLine(105f, 78f, 105f, 82f, ink)
+            canvas.drawArc(RectF(97f, 78f, 106f, 87f), 5f, 105f, false, ink)
+            canvas.drawArc(RectF(104f, 78f, 113f, 87f), 70f, 105f, false, ink)
+
+            // Three fine whiskers on each cheek.
+            val whisker = paint(Color.rgb(105, 78, 60), Paint.Style.STROKE, 1.25f)
+            canvas.drawLine(91f, 75f, 73f, 70f, whisker)
+            canvas.drawLine(91f, 80f, 71f, 81f, whisker)
+            canvas.drawLine(93f, 84f, 76f, 91f, whisker)
+            canvas.drawLine(119f, 75f, 137f, 70f, whisker)
+            canvas.drawLine(119f, 80f, 139f, 81f, whisker)
+            canvas.drawLine(117f, 84f, 134f, 91f, whisker)
+
+            // Paw raised to the cheek for grooming or playful batting.
             if (mood == Mood.WASH || mood == Mood.PLAY) {
-                val pawY = if (mood == Mood.PLAY) 78f - (frame % 12) else 70f
-                canvas.drawLine(102f, 91f, 110f, pawY, paint(coat, Paint.Style.STROKE, 9f))
-                canvas.drawCircle(110f, pawY, 6f, cream)
+                val pawY = if (mood == Mood.PLAY) 65f + sin(phase * 2f).toFloat() * 5f else 70f
+                canvas.drawLine(99f, 99f, 103f, pawY, paint(Color.rgb(224, 166, 105), Paint.Style.STROKE, 10f))
+                canvas.drawCircle(103f, pawY, 6f, furLight)
             }
+
+            // Food bowl during the feeding animation.
             if (mood == Mood.EAT && bowlTicks > 0) {
-                // A small food bowl appears by Murchik's front paws while he eats.
-                val bowl = paint(Color.rgb(205, 112, 82))
-                val rim = paint(Color.rgb(244, 205, 157))
-                canvas.drawOval(RectF(105f, 105f, 145f, 124f), bowl)
-                canvas.drawOval(RectF(108f, 103f, 142f, 115f), rim)
-                canvas.drawOval(RectF(113f, 105f, 137f, 112f), paint(Color.rgb(126, 78, 48)))
-                canvas.drawCircle(120f, 107f, 2.5f, paint(Color.rgb(218, 166, 83)))
-                canvas.drawCircle(130f, 108f, 2.5f, paint(Color.rgb(218, 166, 83)))
+                canvas.drawOval(RectF(105f, 111f, 145f, 130f), paint(Color.rgb(190, 102, 75)))
+                canvas.drawOval(RectF(108f, 109f, 142f, 120f), paint(Color.rgb(244, 205, 157)))
+                canvas.drawOval(RectF(113f, 111f, 137f, 117f), paint(Color.rgb(126, 78, 48)))
+                canvas.drawCircle(120f, 113f, 2.5f, paint(Color.rgb(218, 166, 83)))
+                canvas.drawCircle(130f, 114f, 2.5f, paint(Color.rgb(218, 166, 83)))
             }
+
             if (heartTicks > 0) {
                 val heart = Path().apply {
-                    moveTo(115f, 20f); cubicTo(101f, 7f, 95f, 25f, 115f, 41f)
-                    cubicTo(135f, 25f, 129f, 7f, 115f, 20f); close()
+                    moveTo(115f, 17f); cubicTo(101f, 4f, 95f, 22f, 115f, 38f)
+                    cubicTo(135f, 22f, 129f, 4f, 115f, 17f); close()
                 }
                 canvas.drawPath(heart, paint(Color.rgb(238, 111, 139)))
             }
@@ -507,7 +558,7 @@ class PetOverlayService : Service() {
                 val z = paint(Color.rgb(145, 157, 181))
                 z.textSize = 17f
                 z.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-                canvas.drawText("z", 119f, 28f, z)
+                canvas.drawText("z", 127f, 25f, z)
             }
             canvas.restore()
         }
