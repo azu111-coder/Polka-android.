@@ -115,6 +115,8 @@ class PetOverlayService : Service() {
         super.onDestroy()
     }
 
+    private enum class Mood { RUN, IDLE, PLAY, WASH, SLEEP }
+
     inner class PetView : View(this@PetOverlayService) {
         var layoutParamsRef: WindowManager.LayoutParams? = null
         private val handler = Handler(Looper.getMainLooper())
@@ -143,8 +145,6 @@ class PetOverlayService : Service() {
         private var startWindowX = 0
         private var startWindowY = 0
         private var dragged = false
-
-        private enum class Mood { RUN, IDLE, PLAY, WASH, SLEEP }
 
         private val tick = object : Runnable {
             override fun run() {
